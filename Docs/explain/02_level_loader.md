@@ -1,7 +1,7 @@
 # 02. Nạp màn chơi (LevelData, LevelLoader, index.json)
 
 File: `Assets/Scripts/Core/LevelData.cs`, `Assets/Scripts/Game/LevelLoader.cs`, `Assets/StreamingAssets/Levels/index.json`.
-Commit: `6d8df65` (viết lần đầu), `493c3e6` (sửa sau review), `359ba0c` (chỉ sửa comment: index.json là file sinh tự động), `8d18721` (thay ký tự BOM viết thẳng trong `TrimStart` bằng `'\uFEFF'`).
+Commit: `6d8df65` (viết lần đầu), `493c3e6` (sửa sau review), `359ba0c` (chỉ sửa comment: index.json là file sinh tự động), `8d18721` (thay ký tự BOM viết thẳng trong `TrimStart` bằng `'\uFEFF'`). `4f05e01` thêm bước bóc lớp vào `LevelData.Validate()`.
 
 ## 1. Mục đích
 
@@ -65,10 +65,17 @@ Các bước bằng lời:
   `FormatException` có tiền tố `"Màn {id}: ..."`. Trước review, lỗi hướng xe sai (`FormatException`) không được bọc nên thiếu số màn,
   và chỗ gọi phải bắt hai loại lỗi.
 - Mỗi lần chơi lại gọi lại `CreateBoard()` để có bãi mới tinh; `LevelData` không bị thay đổi khi chơi.
-- **`Validate()`**: trả về **danh sách** lỗi thay vì ném lỗi đầu tiên, để người làm màn thấy hết lỗi một lần. Kiểm tra:
-  có xe không, `barSize >= 3`, dựng thử bãi (bắt mọi lỗi vị trí/hướng), và **mỗi màu có số xe chia hết cho 3**
-  (nếu không, sẽ luôn còn xe thừa trên thanh chờ và màn không bao giờ thắng được).
-  Không kiểm tra "giải được hay không": việc đó tốn thời gian, để `Tools/level_solver.py` làm lúc thiết kế màn.
+- **`Validate()`**: trả về **danh sách** lỗi thay vì ném lỗi đầu tiên, để người làm màn thấy hết lỗi một lần. Kiểm tra 5 điều, theo thứ tự:
+  1. Có ít nhất một xe (`Màn không có xe nào.`).
+  2. `barSize >= 3` (`barSize = 2, phải >= 3.`).
+  3. Dựng thử bãi bằng `CreateBoard()`: bắt mọi lỗi hướng xe, xe ra ngoài lưới, xe chồng nhau hoặc đè vật cản, kích thước lưới sai.
+  4. **Bóc lớp** (thêm ở commit `4f05e01`, chỉ chạy khi bước 3 dựng được bãi): lặp lại "gỡ mọi xe đang ra được" tới khi không gỡ được nữa, bỏ qua thanh chờ.
+     Còn sót xe thì báo `Màn {id}: N xe không bao giờ ra được (bị vật cản chắn hoặc chặn nhau vòng tròn): Car#...; Car#....`
+     Ví dụ: xe có vật cản trên đường ra, hoặc hai xe nhìn thẳng vào nhau. Cách làm giống `layers()` của solver; chi tiết ở file 04.
+  5. **Mỗi màu có số xe chia hết cho 3** (nếu không, sẽ luôn còn xe thừa trên thanh chờ và màn không bao giờ thắng được).
+
+  Không kiểm tra "thắng được với số ô thanh chờ đã cho hay không": đó là bài toán tìm kiếm trên mọi thứ tự chạm, tốn thời gian,
+  để `Tools/level_solver.py` làm lúc thiết kế màn. Bóc lớp chỉ bảo đảm không có xe kẹt vĩnh viễn.
 
 ### `LevelLoader` (trong Game, được dùng API Unity)
 - **`GetUrl(file)`**: ghép `Application.streamingAssetsPath + "/Levels/" + file`. Trên WebGL/Android đường dẫn đã là URL (`http://`, `jar:file://`)
@@ -144,6 +151,7 @@ file hỏng: ví dụ sửa file trực tiếp trên server của bản WebGL. C
 | Huỷ từ thread khác gọi `Abort` ngoài main thread | `useSynchronizationContext: true` (sửa ở `493c3e6`) |
 | Lỗi hướng xe không có số màn, chỗ gọi phải bắt nhiều loại lỗi | `CreateBoard` bọc mọi lỗi thành `FormatException("Màn {id}: ...")` (sửa ở `493c3e6`) |
 | Số xe mỗi màu không chia hết cho 3 → màn không thể thắng | `Validate` báo lỗi |
+| Có xe không bao giờ ra được (vật cản chắn, hai xe đối đầu) → màn không thể thắng | Bước bóc lớp trong `Validate` báo lỗi (commit `4f05e01`) |
 | Nuốt mất việc huỷ, tưởng là lỗi dữ liệu | `catch (OperationCanceledException) { throw; }` đứng trước `catch (Exception)` |
 
 ## 6. Câu hỏi phỏng vấn có thể gặp

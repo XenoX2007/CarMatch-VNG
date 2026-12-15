@@ -15,7 +15,7 @@ namespace CarMatch.Core.Tests
         [TestCase("level_05.json")]
         public void RealLevels_AreValid(string file)
         {
-            var level = JsonUtility.FromJson<LevelData>(File.ReadAllText(Path.Combine("Assets/StreamingAssets/Levels", file)));
+            var level = JsonUtility.FromJson<LevelData>(File.ReadAllText(Path.Combine("Assets/StreamingAssets/Levels", file)).TrimStart('\uFEFF'));
             CollectionAssert.IsEmpty(level.Validate());
         }
 

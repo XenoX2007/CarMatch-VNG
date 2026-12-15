@@ -37,7 +37,7 @@ Bên trong `Generate()`:
    `FromJson<IdOnly>` để lấy `id`, và `FromJson<LevelData>` để có cả màn.
    - JSON hỏng → **cảnh báo**, bỏ file.
    - Không có `id` → **cảnh báo**, bỏ file.
-   - `level.Validate()` có lỗi (xe chồng nhau, hướng "upp", màu không chia hết cho 3...) → **cảnh báo**
+   - `level.Validate()` có lỗi (xe chồng nhau, hướng "upp", có xe không bao giờ ra được, màu không chia hết cho 3...) → **cảnh báo**
      `Bỏ qua <file>: dữ liệu màn sai (...)`, bỏ file.
 3. Nhóm theo `id`; nhóm nào có hơn 1 file → **lỗi** "Trùng id".
 4. `WarnAboutMisnamedFiles`: mỗi file `.json` không bắt đầu bằng `level_` (và không phải `index.json`) → **cảnh báo** "hãy đổi tên".
@@ -65,7 +65,11 @@ Phân biệt **lỗi** và **cảnh báo**:
 - **Gọi `LevelData.Validate()`**: chính là phép kiểm tra `LevelLoader` dùng lúc chạy (file 02). Màn nào lúc chạy chắc chắn bị bỏ
   thì loại luôn khỏi index ngay trong Editor, và khi build thì cảnh báo này làm build dừng. Một hàm kiểm tra dùng cho cả hai nơi,
   nên Editor và game không bao giờ "hiểu" dữ liệu khác nhau. Script Editor dùng được `LevelData` vì `CarMatch.Core` là `autoReferenced`.
-  Lưu ý: kiểm tra này không xem màn có **giải được** không; việc đó vẫn do `Tools/level_solver.py` làm.
+  `Validate()` bắt được (chi tiết ở mục 3 của file 02): màn không có xe; `barSize < 3`; hướng xe sai, xe ra ngoài lưới, chồng nhau hoặc đè vật cản;
+  **xe kẹt vĩnh viễn** nhờ bước bóc lớp (commit `4f05e01`), với thông báo
+  `Màn {id}: N xe không bao giờ ra được (bị vật cản chắn hoặc chặn nhau vòng tròn): Car#...`; và màu có số xe không chia hết cho 3.
+  Ví dụ một file có hai xe nhìn thẳng vào nhau sẽ cho cảnh báo `Bỏ qua <file>: dữ liệu màn sai (Màn {id}: 2 xe không bao giờ ra được ...)`.
+  Lưu ý: kiểm tra này không xem màn có **thắng được với số ô thanh chờ đã cho** không; việc đó vẫn do `Tools/level_solver.py` làm.
 - **Sắp theo `id`, không theo tên file**: tên file chỉ để dễ tìm; thứ tự chơi do `id` quyết định. Ví dụ AI_LOG ghi lại đã thử
   file tên `level_000.json` có `id: 99` → xếp cuối. Muốn chèn một màn giữa màn 2 và 3 thì đổi `id` là xong.
 - **Trùng id là lỗi chặn**: hai file cùng `id` thì không biết màn nào trước; đoán bừa (theo tên) sẽ làm thứ tự đổi khó hiểu.
@@ -119,7 +123,7 @@ Thử các tình huống (trên bản sao):
 | File sai tên (`bonus.json`) bị bỏ im lặng | `WarnAboutMisnamedFiles` cảnh báo mọi lần chạy, build dừng (`359ba0c`, mở rộng ở `ef78689`) |
 | File lưu có BOM → `JsonUtility` không đọc được | `TrimStart` BOM khi đọc; khi ghi dùng `UTF8Encoding(false)` |
 | Mỗi lần bấm Play git báo `index.json` đổi (do `\r\n` và `\n`) | `WriteIfChanged` chuẩn hoá xuống dòng trước khi so |
-| Màn đúng cú pháp nhưng dữ liệu sai (xe chồng nhau, `dir: "upp"`, màu có 4 xe) vẫn vào index và build vẫn qua | Gọi `LevelData.Validate()` cho từng file: màn sai bị loại khỏi index kèm cảnh báo, build dừng (lỗi review tìm ra, đã sửa) |
+| Màn đúng cú pháp nhưng dữ liệu sai (xe chồng nhau, `dir: "upp"`, màu có 4 xe, xe kẹt vĩnh viễn) vẫn vào index và build vẫn qua | Gọi `LevelData.Validate()` cho từng file: màn sai bị loại khỏi index kèm cảnh báo, build dừng (lỗi review tìm ra, đã sửa) |
 | "id: 0" bị hiểu nhầm là thiếu id | Giá trị mặc định là `int.MinValue` |
 | Đăng ký sự kiện hai lần sau khi biên dịch lại | `-=` trước `+=` |
 | Code Editor lọt vào bản build | Đặt trong thư mục `Assets/Editor` |
