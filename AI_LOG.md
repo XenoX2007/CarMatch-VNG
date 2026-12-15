@@ -14,6 +14,8 @@ Theo mẫu của đề bài: mỗi dòng là một việc có dùng AI. Mình ch
 | Đọc đề và lên kế hoạch trong repo | Claude Code | Đọc đề, đề xuất kế hoạch | TODO |
 | Code logic thuần C# (15/12) | Claude Code | Viết Car, GridBoard (kiểm tra đường ra, xe/vật cản chặn, kẹt), HoldingBar (xếp theo nhóm màu, ghép 3, đầy là thua) trong asmdef không phụ thuộc Unity; tự kiểm bằng chương trình dotnet giải cả 5 màn | TODO |
 | LevelLoader đọc index.json (15/12) | Claude Code | Thêm index.json; LevelData (khớp JSON, Validate: hướng xe, kích thước, xe chồng nhau, mỗi màu chia hết cho 3); LevelLoader dùng UnityWebRequest + Awaitable, file lỗi thì bỏ qua và báo lỗi; chạy thử trong Editor nạp đủ 5 màn | TODO |
+| LevelIndexGenerator tự sinh index.json (15/12) | Claude Code | Script Editor quét level_*.json, sắp theo id, chạy khi bấm Play / trước khi build / menu Tools; trùng id thì huỷ Play hoặc dừng build. Thử: thêm màn 6 thì được nạp, trùng id thì Play bị huỷ, file tên level_000 với id 99 xếp cuối | TODO |
+| Review code bằng agent độc lập (15/12) | Claude Code (agent phụ Opus) | Review Core, LevelData, LevelLoader; tìm 6 rủi ro (solver cố định 6 màu, Abort ngoài main thread, rò request, ...); commit/push sau khi duyệt | TODO |
 | Code hiển thị, animation, UI | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
 | Build WebGL và đưa lên itch.io | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
 | Viết README | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
