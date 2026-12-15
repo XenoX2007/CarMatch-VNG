@@ -253,7 +253,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: "\u0110ang n\u1EA1p m\xE0n ch\u01A1i..."
+  m_Text: Loading levels...
 --- !u!222 &956397644
 CanvasRenderer:
   m_ObjectHideFlags: 0

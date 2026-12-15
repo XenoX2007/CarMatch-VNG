@@ -44,7 +44,7 @@ namespace CarMatch.Core.Tests
                 string color = m.Groups[1].Value;
                 int x = int.Parse(m.Groups[2].Value), y = int.Parse(m.Groups[3].Value);
                 int id = Array.FindIndex(level.cars, c => c.x == x && c.y == y && c.color == color);
-                Assert.GreaterOrEqual(id, 0, $"Không tìm thấy xe {m.Value} trong màn {level.id}");
+                Assert.GreaterOrEqual(id, 0, $"Car {m.Value} not found in level {level.id}");
                 ids.Add(id);
             }
             return ids;
@@ -59,13 +59,13 @@ namespace CarMatch.Core.Tests
             var level = LoadLevel(file);
             var session = new GameSession(level);
             var moves = ParseSolution(level, SolverSolutions[file]);
-            Assert.AreEqual(level.cars.Length, moves.Count, "Lời giải phải chạm mỗi xe đúng một lần");
+            Assert.AreEqual(level.cars.Length, moves.Count, "The solution must tap every car exactly once");
 
             for (int i = 0; i < moves.Count; i++)
             {
-                Assert.AreEqual(GameState.Playing, session.State, $"Bước {i}: ván phải còn đang chơi");
+                Assert.AreEqual(GameState.Playing, session.State, $"Step {i}: the game must still be playing");
                 var r = session.Tap(moves[i]);
-                Assert.AreEqual(TapOutcome.Exited, r.Outcome, $"Bước {i}: xe {moves[i]} phải ra được");
+                Assert.AreEqual(TapOutcome.Exited, r.Outcome, $"Step {i}: car {moves[i]} must exit");
             }
 
             Assert.AreEqual(GameState.Won, session.State);
@@ -92,19 +92,19 @@ namespace CarMatch.Core.Tests
 
                 for (int step = 0; session.State == GameState.Playing; step++)
                 {
-                    Assert.Less(step, 10000, "Ván không kết thúc");
+                    Assert.Less(step, 10000, "The game never ended");
                     // Chạm bừa vào bất kỳ xe nào còn trên bãi, kể cả xe đang bị chặn.
                     var remaining = Enumerable.Range(0, rules.N).Where(i => (removed >> i & 1) == 0).ToList();
                     int id = remaining[rng.Next(remaining.Count)];
 
                     bool expectExit = rules.Free(removed, id);
                     var r = session.Tap(id);
-                    Assert.AreEqual(expectExit ? TapOutcome.Exited : TapOutcome.Blocked, r.Outcome, $"seed {seed} bước {step} xe {id}");
+                    Assert.AreEqual(expectExit ? TapOutcome.Exited : TapOutcome.Blocked, r.Outcome, $"seed {seed} step {step} car {id}");
                     if (expectExit) removed |= 1L << id;
 
                     var (state, reason) = rules.Expected(removed);
-                    Assert.AreEqual(state, session.State, $"seed {seed} bước {step}: trạng thái");
-                    Assert.AreEqual(reason, session.LoseReason, $"seed {seed} bước {step}: lý do thua");
+                    Assert.AreEqual(state, session.State, $"seed {seed} step {step}: state");
+                    Assert.AreEqual(reason, session.LoseReason, $"seed {seed} step {step}: lose reason");
                     Assert.AreEqual(state, r.State);
                     Assert.AreEqual(reason, r.LoseReason);
                 }
@@ -113,9 +113,9 @@ namespace CarMatch.Core.Tests
                 else if (session.LoseReason == LoseReason.BarFull) lostBarFull++;
             }
 
-            TestContext.WriteLine($"{file}: 200 ván chạm bừa: thắng {won}, thua vì thanh đầy {lostBarFull}");
+            TestContext.WriteLine($"{file}: 200 random games: won {won}, lost (bar full) {lostBarFull}");
             // Màn 3-5 có tỉ lệ thua khi chơi bừa 26%, 66%, 97% (theo solver), nên phải gặp ít nhất một ván thua.
-            if (level.id >= 3) Assert.Greater(lostBarFull, 0, "Màn khó phải có ván thua khi chạm bừa");
+            if (level.id >= 3) Assert.Greater(lostBarFull, 0, "Hard levels must produce losses under random taps");
         }
 
         // ------------------------------------------------------------------
@@ -181,7 +181,7 @@ namespace CarMatch.Core.Tests
             Assert.IsFalse(r.BlockedByObstacle);
             Assert.AreEqual(new Cell(2, 3), r.BlockedAt);
             CollectionAssert.AreEqual(new[] { new Cell(2, 2) }, r.Path);
-            Assert.AreEqual(0, session.MoveCount, "Chạm xe bị chặn không tính là một nước");
+            Assert.AreEqual(0, session.MoveCount, "Tapping a blocked car is not a move");
             Assert.AreEqual(6, session.Board.CarCount);
         }
 
@@ -204,7 +204,7 @@ namespace CarMatch.Core.Tests
             Assert.AreEqual(2, session.Bar.Count);
             Assert.AreEqual(-1, session.Tap(99).InsertIndex);
             Assert.AreEqual(TapOutcome.InvalidCar, session.Tap(99).Outcome);
-            Assert.AreEqual(TapOutcome.InvalidCar, session.Tap(1).Outcome, "Xe đã ra khỏi bãi không chạm được nữa");
+            Assert.AreEqual(TapOutcome.InvalidCar, session.Tap(1).Outcome, "A car that already left cannot be tapped");
         }
 
         // ------------------------------------------------------------------
@@ -241,7 +241,7 @@ namespace CarMatch.Core.Tests
                 AssertTapsIgnored(session, rules.N);
                 return;
             }
-            Assert.Fail("Không tìm được ván thua trong 100 lần chạm bừa");
+            Assert.Fail("No losing game found in 100 random runs");
         }
 
         private static void AssertTapsIgnored(GameSession session, int carCount)
@@ -255,7 +255,7 @@ namespace CarMatch.Core.Tests
             for (int id = -1; id <= carCount; id++)
             {
                 var r = session.Tap(id);
-                Assert.AreEqual(TapOutcome.Ignored, r.Outcome, $"Chạm xe {id}");
+                Assert.AreEqual(TapOutcome.Ignored, r.Outcome, $"Tap car {id}");
                 Assert.AreEqual(state, r.State);
                 Assert.AreEqual(reason, r.LoseReason);
                 Assert.IsFalse(r.EndedGame);

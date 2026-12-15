@@ -49,7 +49,7 @@ namespace CarMatch.Core
         public HoldingBar(int capacity)
         {
             if (capacity < MatchCount)
-                throw new ArgumentOutOfRangeException(nameof(capacity), capacity, $"Thanh chờ phải có ít nhất {MatchCount} chỗ.");
+                throw new ArgumentOutOfRangeException(nameof(capacity), capacity, $"The holding bar needs at least {MatchCount} slots.");
             Capacity = capacity;
             _slots = new List<Car>(capacity);
         }
@@ -58,7 +58,7 @@ namespace CarMatch.Core
         public HoldingAddResult Add(Car car)
         {
             if (car == null) throw new ArgumentNullException(nameof(car));
-            if (IsFull) throw new InvalidOperationException("Thanh chờ đã đầy.");
+            if (IsFull) throw new InvalidOperationException("The holding bar is full.");
 
             // Chèn ngay sau xe cùng màu cuối cùng; chưa có thì thêm vào cuối.
             int insert = _slots.Count;

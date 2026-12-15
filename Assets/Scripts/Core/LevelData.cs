@@ -27,7 +27,7 @@ namespace CarMatch.Core
                 var carList = new List<Car>(cars?.Length ?? 0);
                 for (int i = 0; i < (cars?.Length ?? 0); i++)
                 {
-                    var c = cars[i] ?? throw new FormatException($"xe thứ {i} rỗng.");
+                    var c = cars[i] ?? throw new FormatException($"car #{i} is null.");
                     carList.Add(new Car(i, new Cell(c.x, c.y), c.length, DirectionExtensions.Parse(c.dir), c.color));
                 }
 
@@ -40,7 +40,7 @@ namespace CarMatch.Core
             }
             catch (Exception e) when (e is ArgumentException || e is FormatException)
             {
-                throw new FormatException($"Màn {id}: {e.Message}", e);
+                throw new FormatException($"Level {id}: {e.Message}", e);
             }
         }
 
@@ -53,8 +53,8 @@ namespace CarMatch.Core
         public List<string> Validate()
         {
             var errors = new List<string>();
-            if (cars == null || cars.Length == 0) errors.Add("Màn không có xe nào.");
-            if (barSize < HoldingBar.MatchCount) errors.Add($"barSize = {barSize}, phải >= {HoldingBar.MatchCount}.");
+            if (cars == null || cars.Length == 0) errors.Add("The level has no cars.");
+            if (barSize < HoldingBar.MatchCount) errors.Add($"barSize = {barSize}, must be >= {HoldingBar.MatchCount}.");
 
             GridBoard board = null;
             try { board = CreateBoard(); }
@@ -73,7 +73,7 @@ namespace CarMatch.Core
                 {
                     var stuck = new List<string>();
                     foreach (var car in board.Cars) stuck.Add(car.ToString());
-                    errors.Add($"Màn {id}: {board.CarCount} xe không bao giờ ra được (bị vật cản chắn hoặc chặn nhau vòng tròn): {string.Join("; ", stuck)}.");
+                    errors.Add($"Level {id}: {board.CarCount} car(s) can never exit (blocked by an obstacle or in a blocking cycle): {string.Join("; ", stuck)}.");
                 }
             }
 
@@ -89,7 +89,7 @@ namespace CarMatch.Core
                 }
                 foreach (var kv in perColor)
                     if (kv.Value % HoldingBar.MatchCount != 0)
-                        errors.Add($"Màu '{kv.Key}' có {kv.Value} xe, không chia hết cho {HoldingBar.MatchCount}.");
+                        errors.Add($"Color '{kv.Key}' has {kv.Value} cars, not a multiple of {HoldingBar.MatchCount}.");
             }
             return errors;
         }

@@ -59,7 +59,7 @@ namespace CarMatch.EditorTools
             if (!result.Success)
             {
                 EditorApplication.isPlaying = false; // huỷ Play để không chạy với index sai
-                Debug.LogError(LogPrefix + "Đã huỷ Play vì dữ liệu màn có lỗi (xem lỗi phía trên).");
+                Debug.LogError(LogPrefix + "Play cancelled because the level data has errors (see above).");
             }
         }
 
@@ -80,8 +80,8 @@ namespace CarMatch.EditorTools
         {
             var result = Generate();
             if (result.Success)
-                Debug.Log(LogPrefix + (result.Written ? "Đã ghi " : "Không đổi, ") +
-                          $"{IndexAssetPath}: {result.Files.Count} màn ({string.Join(", ", result.Files)}).");
+                Debug.Log(LogPrefix + (result.Written ? "Wrote " : "Unchanged, ") +
+                          $"{IndexAssetPath}: {result.Files.Count} level(s) ({string.Join(", ", result.Files)}).");
         }
 
         /// <summary>
@@ -94,7 +94,7 @@ namespace CarMatch.EditorTools
             var dir = Path.GetFullPath(LevelsAssetPath);
             if (!Directory.Exists(dir))
             {
-                result.Errors.Add($"Không thấy thư mục {LevelsAssetPath}.");
+                result.Errors.Add($"Folder not found: {LevelsAssetPath}.");
                 LogAll(result);
                 return result;
             }
@@ -118,13 +118,13 @@ namespace CarMatch.EditorTools
                 }
                 catch (Exception e)
                 {
-                    result.Warnings.Add($"Bỏ qua {file}: JSON không hợp lệ ({e.Message}).");
+                    result.Warnings.Add($"Skipped {file}: invalid JSON ({e.Message}).");
                     continue;
                 }
 
                 if (data == null || level == null || data.id == int.MinValue)
                 {
-                    result.Warnings.Add($"Bỏ qua {file}: thiếu trường \"id\".");
+                    result.Warnings.Add($"Skipped {file}: missing \"id\" field.");
                     continue;
                 }
 
@@ -133,7 +133,7 @@ namespace CarMatch.EditorTools
                 var dataErrors = level.Validate();
                 if (dataErrors.Count > 0)
                 {
-                    result.Warnings.Add($"Bỏ qua {file}: dữ liệu màn sai ({string.Join(" | ", dataErrors)}).");
+                    result.Warnings.Add($"Skipped {file}: invalid level data ({string.Join(" | ", dataErrors)}).");
                     continue;
                 }
                 entries.Add((data.id, file));
@@ -141,7 +141,7 @@ namespace CarMatch.EditorTools
 
             // Hai file cùng id thì không biết màn nào đứng trước: báo lỗi, không ghi index.
             foreach (var group in entries.GroupBy(e => e.id).Where(g => g.Count() > 1))
-                result.Errors.Add($"Trùng id {group.Key}: {string.Join(", ", group.Select(e => e.file))}.");
+                result.Errors.Add($"Duplicate id {group.Key}: {string.Join(", ", group.Select(e => e.file))}.");
 
             WarnAboutMisnamedFiles(dir, result);
 
@@ -149,7 +149,7 @@ namespace CarMatch.EditorTools
             {
                 result.Files.AddRange(entries.OrderBy(e => e.id).Select(e => e.file));
                 if (result.Files.Count == 0)
-                    result.Errors.Add($"Không có file {LevelFilePattern} nào trong {LevelsAssetPath}.");
+                    result.Errors.Add($"No {LevelFilePattern} files in {LevelsAssetPath}.");
                 else
                     result.Written = WriteIfChanged(Path.Combine(dir, LevelLoader.IndexFile), BuildJson(result.Files));
             }
@@ -170,7 +170,7 @@ namespace CarMatch.EditorTools
                 if (!file.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) continue; // bỏ .json.meta, .jsonc...
                 if (string.Equals(file, LevelLoader.IndexFile, StringComparison.OrdinalIgnoreCase)) continue;
                 if (file.StartsWith("level_", StringComparison.OrdinalIgnoreCase)) continue;
-                result.Warnings.Add($"{file} không có tên dạng {LevelFilePattern} nên không được đưa vào index. Hãy đổi tên file.");
+                result.Warnings.Add($"{file} is not named like {LevelFilePattern}, so it is not in the index. Rename the file.");
             }
         }
 
@@ -203,7 +203,7 @@ namespace CarMatch.EditorTools
         {
             foreach (var w in result.Warnings) Debug.LogWarning(LogPrefix + w);
             foreach (var e in result.Errors) Debug.LogError(LogPrefix + e);
-            if (result.Written) Debug.Log(LogPrefix + $"Đã cập nhật {IndexAssetPath}: {string.Join(", ", result.Files)}.");
+            if (result.Written) Debug.Log(LogPrefix + $"Updated {IndexAssetPath}: {string.Join(", ", result.Files)}.");
         }
     }
 }

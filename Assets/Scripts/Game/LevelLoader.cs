@@ -40,13 +40,13 @@ namespace CarMatch.Game
             catch (OperationCanceledException) { throw; }
             catch (Exception e)
             {
-                Fail(result, $"Không đọc được {LevelsFolder}/{IndexFile}: {e.Message}");
+                Fail(result, $"Could not read {LevelsFolder}/{IndexFile}: {e.Message}");
                 return result;
             }
 
             if (index?.levels == null || index.levels.Length == 0)
             {
-                Fail(result, $"{LevelsFolder}/{IndexFile} không có màn nào trong \"levels\".");
+                Fail(result, $"{LevelsFolder}/{IndexFile} lists no levels in \"levels\".");
                 return result;
             }
 
@@ -66,7 +66,7 @@ namespace CarMatch.Game
                     catch (Exception e)
                     {
                         req?.Dispose();
-                        Fail(result, $"Bỏ qua {file}: {e.Message}");
+                        Fail(result, $"Skipped {file}: {e.Message}");
                     }
                 }
 
@@ -81,7 +81,7 @@ namespace CarMatch.Game
                     catch (OperationCanceledException) { throw; }
                     catch (Exception e)
                     {
-                        Fail(result, $"Bỏ qua {file}: {e.Message}");
+                        Fail(result, $"Skipped {file}: {e.Message}");
                     }
                 }
             }
@@ -117,14 +117,14 @@ namespace CarMatch.Game
             }
             catch (ArgumentException e)
             {
-                throw new FormatException($"JSON không hợp lệ: {e.Message}", e);
+                throw new FormatException($"Invalid JSON: {e.Message}", e);
             }
-            if (level == null) throw new FormatException("File rỗng.");
+            if (level == null) throw new FormatException("Empty file.");
 
             var errors = level.Validate();
             if (errors.Count > 0) throw new FormatException(string.Join(" | ", errors));
 
-            if (string.IsNullOrWhiteSpace(level.name)) level.name = $"Màn {level.id}";
+            if (string.IsNullOrWhiteSpace(level.name)) level.name = $"Level {level.id}";
             return level;
         }
 

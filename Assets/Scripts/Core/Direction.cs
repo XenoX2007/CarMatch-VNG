@@ -34,7 +34,7 @@ namespace CarMatch.Core
                 case "down": return Direction.Down;
                 case "left": return Direction.Left;
                 case "right": return Direction.Right;
-                default: throw new FormatException($"Hướng xe không hợp lệ: '{value}'. Dùng up/down/left/right.");
+                default: throw new FormatException($"Invalid car direction: '{value}'. Use up/down/left/right.");
             }
         }
     }

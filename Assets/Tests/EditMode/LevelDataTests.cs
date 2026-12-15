@@ -29,7 +29,7 @@ namespace CarMatch.Core.Tests
 
             var errors = level.Validate();
             Assert.AreEqual(1, errors.Count, string.Join(" | ", errors));
-            StringAssert.Contains("1 xe không bao giờ ra được", errors[0]);
+            StringAssert.Contains("1 car(s) can never exit", errors[0]);
             StringAssert.Contains("Car#2", errors[0]);
         }
 
@@ -42,7 +42,7 @@ namespace CarMatch.Core.Tests
 
             var errors = level.Validate();
             Assert.AreEqual(1, errors.Count, string.Join(" | ", errors));
-            StringAssert.Contains("2 xe không bao giờ ra được", errors[0]);
+            StringAssert.Contains("2 car(s) can never exit", errors[0]);
         }
 
         [Test]
@@ -52,7 +52,7 @@ namespace CarMatch.Core.Tests
             var level = Make(1, 4,
                 Car(0, 0, "up"), Car(0, 1, "up"), Car(0, 2, "up"));
             CollectionAssert.IsEmpty(level.Validate());
-            Assert.AreEqual(1, level.CreateBoard().GetMovableCars().Count, "Lúc đầu chỉ xe trên cùng ra được");
+            Assert.AreEqual(1, level.CreateBoard().GetMovableCars().Count, "At first only the top car can exit");
         }
 
         private static CarData Car(int x, int y, string dir) =>

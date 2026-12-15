@@ -58,7 +58,7 @@ namespace CarMatch.Core
         public GridBoard(int width, int height, IEnumerable<Car> cars, IEnumerable<Cell> obstacles = null)
         {
             if (width < 1 || height < 1)
-                throw new ArgumentException($"Kích thước lưới không hợp lệ: {width}x{height}.");
+                throw new ArgumentException($"Invalid grid size: {width}x{height}.");
 
             Width = width;
             Height = height;
@@ -67,20 +67,20 @@ namespace CarMatch.Core
             {
                 foreach (var o in obstacles)
                 {
-                    if (!IsInside(o)) throw new ArgumentException($"Vật cản {o} nằm ngoài lưới {width}x{height}.");
-                    if (!_obstacles.Add(o)) throw new ArgumentException($"Vật cản {o} bị khai báo hai lần.");
+                    if (!IsInside(o)) throw new ArgumentException($"Obstacle {o} is outside the {width}x{height} grid.");
+                    if (!_obstacles.Add(o)) throw new ArgumentException($"Obstacle {o} is declared twice.");
                 }
             }
 
             if (cars == null) throw new ArgumentNullException(nameof(cars));
             foreach (var car in cars)
             {
-                if (_cars.ContainsKey(car.Id)) throw new ArgumentException($"Trùng Id xe: {car.Id}.");
+                if (_cars.ContainsKey(car.Id)) throw new ArgumentException($"Duplicate car Id: {car.Id}.");
                 foreach (var c in car.Cells)
                 {
-                    if (!IsInside(c)) throw new ArgumentException($"{car} có ô {c} nằm ngoài lưới {width}x{height}.");
-                    if (_obstacles.Contains(c)) throw new ArgumentException($"{car} đè lên vật cản ở {c}.");
-                    if (_occupied.TryGetValue(c, out var other)) throw new ArgumentException($"{car} đè lên {other} ở {c}.");
+                    if (!IsInside(c)) throw new ArgumentException($"{car} has cell {c} outside the {width}x{height} grid.");
+                    if (_obstacles.Contains(c)) throw new ArgumentException($"{car} overlaps an obstacle at {c}.");
+                    if (_occupied.TryGetValue(c, out var other)) throw new ArgumentException($"{car} overlaps {other} at {c}.");
                     _occupied[c] = car;
                 }
                 _cars.Add(car.Id, car);
@@ -100,7 +100,7 @@ namespace CarMatch.Core
         /// <summary>Đi từ đầu xe theo hướng mũi xe tới mép lưới, dừng ở vật chặn đầu tiên.</summary>
         public ExitCheck CheckExit(Car car)
         {
-            if (!Contains(car)) throw new ArgumentException($"{car} không còn trên bãi.", nameof(car));
+            if (!Contains(car)) throw new ArgumentException($"{car} is no longer on the board.", nameof(car));
 
             var step = car.Direction.ToOffset();
             var path = new List<Cell>();

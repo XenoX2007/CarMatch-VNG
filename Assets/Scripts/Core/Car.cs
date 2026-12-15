@@ -19,8 +19,8 @@ namespace CarMatch.Core
 
         public Car(int id, Cell origin, int length, Direction direction, string color)
         {
-            if (length < 1) throw new ArgumentOutOfRangeException(nameof(length), length, "Xe phải dài ít nhất 1 ô.");
-            if (string.IsNullOrWhiteSpace(color)) throw new ArgumentException("Xe phải có màu.", nameof(color));
+            if (length < 1) throw new ArgumentOutOfRangeException(nameof(length), length, "A car must be at least 1 cell long.");
+            if (string.IsNullOrWhiteSpace(color)) throw new ArgumentException("A car must have a color.", nameof(color));
 
             Id = id;
             Origin = origin;
