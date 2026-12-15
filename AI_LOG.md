@@ -17,6 +17,7 @@ Theo mẫu của đề bài: mỗi dòng là một việc có dùng AI. Mình ch
 | LevelIndexGenerator tự sinh index.json (15/12) | Claude Code | Script Editor quét level_*.json, sắp theo id, chạy khi bấm Play / trước khi build / menu Tools; trùng id thì huỷ Play hoặc dừng build. Thử: thêm màn 6 thì được nạp, trùng id thì Play bị huỷ, file tên level_000 với id 99 xếp cuối | TODO |
 | Review code bằng agent độc lập (15/12) | Claude Code (agent phụ Opus) | Review Core, LevelData, LevelLoader; tìm 6 rủi ro (solver cố định 6 màu, Abort ngoài main thread, rò request, ...); commit/push sau khi duyệt | TODO |
 | GameSession và test (15/12) | Claude Code | GameSession C# thuần (Playing/Won/Lost, Tap trả TapResult đủ dữ liệu cho animation, lý do thua BarFull/NoMoves, Restart); 22 test EditMode so với bản chép lại luật của solver (lời giải 5 màn thắng, 200 ván chạm bừa mỗi màn, chạm sau khi kết thúc, Restart); thử cố ý làm hỏng luật thanh đầy thì 6 test báo đỏ | TODO |
+| Scene Boot và build WebGL (15/12) | Claude Code | BootScreen hiện số màn nạp được và lỗi; dựng scene Boot bằng script; build WebGL với Compression Disabled; chạy thử qua server Python cục bộ + Edge headless, màn hình hiện "Đã nạp 5 màn". Phát hiện font LegacyRuntime trên WebGL thiếu chữ có dấu chồng (ạ, ặ, ỗ...) | TODO |
 | Code hiển thị, animation, UI | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
 | Build WebGL và đưa lên itch.io | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
 | Viết README | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
