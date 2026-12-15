@@ -48,7 +48,8 @@ namespace CarMatch.Core
         public int Width { get; }
         public int Height { get; }
 
-        public IReadOnlyCollection<Car> Cars => _cars.Values;
+        /// <summary>Bản sao danh sách xe còn trên bãi: duyệt rồi TryRemove trong vòng lặp vẫn an toàn.</summary>
+        public IReadOnlyList<Car> Cars => new List<Car>(_cars.Values);
         public IReadOnlyCollection<Cell> Obstacles => _obstacles;
         public int CarCount => _cars.Count;
         public bool IsEmpty => _cars.Count == 0;

@@ -51,15 +51,24 @@ namespace CarMatch.Game
 
             // Gửi mọi request cùng lúc rồi chờ lần lượt theo thứ tự trong index.
             var requests = new List<(string file, UnityWebRequest req, UnityWebRequestAsyncOperation op)>();
-            foreach (var file in index.levels)
-            {
-                if (string.IsNullOrWhiteSpace(file)) continue;
-                var req = UnityWebRequest.Get(GetUrl(file));
-                requests.Add((file, req, req.SendWebRequest()));
-            }
-
             try
             {
+                foreach (var file in index.levels)
+                {
+                    if (string.IsNullOrWhiteSpace(file)) continue;
+                    UnityWebRequest req = null;
+                    try
+                    {
+                        req = UnityWebRequest.Get(GetUrl(file));
+                        requests.Add((file, req, req.SendWebRequest()));
+                    }
+                    catch (Exception e)
+                    {
+                        req?.Dispose();
+                        Fail(result, $"Bỏ qua {file}: {e.Message}");
+                    }
+                }
+
                 foreach (var (file, req, op) in requests)
                 {
                     try
@@ -126,7 +135,8 @@ namespace CarMatch.Game
 
         private static async Awaitable<string> AwaitRequest(UnityWebRequest req, UnityWebRequestAsyncOperation op, CancellationToken ct)
         {
-            using (ct.Register(req.Abort))
+            // useSynchronizationContext: token từ CancelAfter hủy trên thread pool, còn Abort phải chạy trên main thread.
+            using (ct.Register(req.Abort, useSynchronizationContext: true))
                 await op;
 
             ct.ThrowIfCancellationRequested();

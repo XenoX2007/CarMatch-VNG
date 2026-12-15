@@ -23,11 +23,11 @@ class Level:
         for i,c in enumerate(cars):
             if any(p in s.obs for p in s.paths[i]): s.blk.append(None)  # never free
             else: s.blk.append(frozenset(s.occ[p] for p in s.paths[i] if p in s.occ))
-        s.n=len(cars); s.ci=[COLS.index(c['color']) for c in cars]
+        s.n=len(cars); pal=sorted({c['color'] for c in cars}); s.ci=[pal.index(c['color']) for c in cars]; s.ncol=len(pal)
     def free(s,mask,i): # mask = removed set
         b=s.blk[i]; return b is not None and all(mask>>j&1 for j in b)
     def barcount(s,mask):
-        cnt=[0]*6
+        cnt=[0]*s.ncol
         for i in range(s.n):
             if mask>>i&1: cnt[s.ci[i]]+=1
         return sum(x%3 for x in cnt)
@@ -112,7 +112,7 @@ def gen(W,H,ncol,bar,nobs,seed,tries=4000):
 # Đọc đúng định dạng JSON của game (width, height, barSize, cars[x,y,length,dir,color], obstacles[x,y]).
 def load_level(fp):
     d = json.load(open(fp, encoding='utf-8'))
-    cars = [dict(x=c['x'], y=c['y'], len=c.get('length', 2), dir=c['dir'], color=c['color']) for c in d['cars']]
+    cars = [dict(x=c['x'], y=c['y'], len=c.get('length', 2), dir=c['dir'].strip().lower(), color=c['color']) for c in d['cars']]
     obs = [(o['x'], o['y']) for o in d.get('obstacles', [])]
     return d, Level(d['width'], d['height'], d.get('barSize', 7), cars, obs)
 

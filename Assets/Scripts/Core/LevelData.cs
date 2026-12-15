@@ -22,23 +22,23 @@ namespace CarMatch.Core
         /// <exception cref="FormatException">Dữ liệu màn sai (hướng xe, kích thước, xe chồng nhau...).</exception>
         public GridBoard CreateBoard()
         {
-            var carList = new List<Car>(cars?.Length ?? 0);
-            for (int i = 0; i < (cars?.Length ?? 0); i++)
-            {
-                var c = cars[i] ?? throw new FormatException($"Màn {id}: xe thứ {i} rỗng.");
-                carList.Add(new Car(i, new Cell(c.x, c.y), c.length, DirectionExtensions.Parse(c.dir), c.color));
-            }
-
-            var obstacleList = new List<Cell>(obstacles?.Length ?? 0);
-            if (obstacles != null)
-                foreach (var o in obstacles)
-                    if (o != null) obstacleList.Add(new Cell(o.x, o.y));
-
             try
             {
+                var carList = new List<Car>(cars?.Length ?? 0);
+                for (int i = 0; i < (cars?.Length ?? 0); i++)
+                {
+                    var c = cars[i] ?? throw new FormatException($"xe thứ {i} rỗng.");
+                    carList.Add(new Car(i, new Cell(c.x, c.y), c.length, DirectionExtensions.Parse(c.dir), c.color));
+                }
+
+                var obstacleList = new List<Cell>(obstacles?.Length ?? 0);
+                if (obstacles != null)
+                    foreach (var o in obstacles)
+                        if (o != null) obstacleList.Add(new Cell(o.x, o.y));
+
                 return new GridBoard(width, height, carList, obstacleList);
             }
-            catch (ArgumentException e)
+            catch (Exception e) when (e is ArgumentException || e is FormatException)
             {
                 throw new FormatException($"Màn {id}: {e.Message}", e);
             }
