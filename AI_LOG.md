@@ -1,15 +1,18 @@
 # Nhật ký dùng AI
 
-Theo mẫu của đề bài: mỗi dòng là một việc có dùng AI. Cột "Bạn phải sửa gì" ghi thật những gì mình đã sửa, kiểm tra hoặc làm lại. Các ô `TODO` là chỗ mình tự điền.
+Theo mẫu của đề bài: mỗi dòng là một việc có dùng AI. Mình chỉ dùng hai công cụ AI: **Claude desktop** (project "Car Match") và **Claude Code** (trên máy cá nhân). Cột "Bạn phải sửa gì" ghi thật những gì mình đã sửa, kiểm tra hoặc làm lại. Các ô `TODO` là chỗ mình tự điền.
 
 | Việc | Công cụ | AI làm gì | Bạn phải sửa gì |
 |------|---------|-----------|-----------------|
-| Lên kế hoạch dự án | Claude (claude.ai, Projects) | Tóm tắt yêu cầu đề, đề xuất chia việc | TODO |
-| Viết GDD và TDD | Claude (claude.ai, Projects) | Viết luật chơi, định dạng JSON màn chơi, kiến trúc lớp (GridBoard, HoldingBar, GameSession, LevelLoader, GameManager), danh sách trường hợp biên, checklist test, kế hoạch theo ngày | TODO (ví dụ: chỉnh lại kiến trúc / bỏ phần nào khi làm thật) |
-| Thiết kế 5 màn | Claude (claude.ai, Projects) | Màn 1 thiết kế tay; màn 2–5 sinh ngẫu nhiên rồi lọc bằng solver Python theo độ khó (số xe, màu, thanh chờ, vật cản, độ sâu chuỗi chặn, tỉ lệ thua khi chơi bừa) | TODO (ví dụ: chơi thử cả 5 màn, chỉnh màn nào) |
-| Đối chiếu tài liệu với đề PDF | Claude (claude.ai, Projects) | Bổ sung 4 câu README, quy định nộp bài, yêu cầu "điều khiển mượt", đề xuất LevelSolver C# cho điểm cộng | TODO |
-| Đọc đề và lên kế hoạch trong repo | Claude Code (máy cá nhân) | Đọc đề, đề xuất kế hoạch | TODO |
-| Code logic game | TODO | TODO | TODO |
-| Code hiển thị, animation, UI | TODO | TODO | TODO |
-| Build WebGL và đưa lên itch.io | TODO | TODO | TODO |
-| Viết README | TODO | TODO | TODO |
+| Chọn game | TODO (Claude Code hoặc Claude desktop) | So sánh 3 game trong đề, gợi ý game dựng được cơ chế chính trong 72 giờ | TODO (ví dụ: tự chơi thử 15–30 phút mỗi game rồi mới chốt Car Match) |
+| Setup project Unity và GitHub | TODO (Claude Code hoặc Claude desktop) | Hướng dẫn tạo project Unity 6.7 Universal 2D, `.gitignore` cho Unity, tạo repo và commit đầu tiên | TODO |
+| Viết GDD/TDD và thiết kế 5 màn (15/12) | Claude desktop | Viết luật chơi, định dạng JSON màn chơi, kiến trúc lớp (GridBoard, HoldingBar, GameSession, LevelLoader, GameManager), trường hợp biên, checklist test, kế hoạch theo ngày. Màn 1 thiết kế tay; màn 2–5 sinh ngẫu nhiên rồi lọc bằng solver Python theo độ khó (số xe, màu, thanh chờ, vật cản, độ sâu chuỗi chặn, tỉ lệ thua khi chơi bừa) | TODO |
+| Đối chiếu tài liệu với đề PDF (15/12) | Claude desktop | Bổ sung 4 câu README, quy định nộp bài, yêu cầu "điều khiển mượt", đề xuất LevelSolver C# cho điểm cộng | TODO |
+| Xuất file màn, solver và nháp nhật ký (15/12) | Claude desktop | Xuất level_01..05.json, level_solver.py chạy bằng dòng lệnh, nháp AI_LOG.md | TODO |
+| Hỏi thứ tự các bước làm (15/12) | Claude desktop | Đề xuất thứ tự: tạo project và repo, chép file, code logic → LevelLoader → GameManager → UI, build WebGL sớm, test, itch.io, README | TODO |
+| Chép 7 file vào project (15/12) | Claude desktop | Tìm project Unity trên máy, chép 5 file màn vào Assets/StreamingAssets/Levels, solver vào Tools, AI_LOG.md vào thư mục gốc, kiểm tra không ghi đè file nào | TODO |
+| Đọc đề và lên kế hoạch trong repo | Claude Code | Đọc đề, đề xuất kế hoạch | TODO |
+| Code logic game | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
+| Code hiển thị, animation, UI | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
+| Build WebGL và đưa lên itch.io | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
+| Viết README | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
