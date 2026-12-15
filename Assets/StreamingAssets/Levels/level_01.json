@@ -1,0 +1,16 @@
+{
+  "id": 1,
+  "name": "Làm quen",
+  "width": 5,
+  "height": 5,
+  "barSize": 7,
+  "cars": [
+    {"x": 0, "y": 1, "length": 2, "dir": "up", "color": "red"},
+    {"x": 2, "y": 0, "length": 2, "dir": "up", "color": "red"},
+    {"x": 1, "y": 3, "length": 2, "dir": "right", "color": "blue"},
+    {"x": 4, "y": 0, "length": 2, "dir": "up", "color": "red"},
+    {"x": 3, "y": 4, "length": 2, "dir": "left", "color": "blue"},
+    {"x": 3, "y": 1, "length": 2, "dir": "down", "color": "blue"}
+  ],
+  "obstacles": []
+}
