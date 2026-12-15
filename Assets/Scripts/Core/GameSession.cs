@@ -81,7 +81,13 @@ namespace CarMatch.Core
         /// <summary>Số lần xe ra khỏi bãi (chạm vào xe bị chặn không tính).</summary>
         public int MoveCount { get; private set; }
 
+        /// <summary>
+        /// Không tự gọi LevelData.Validate(): dữ liệu đã được kiểm ở LevelIndexGenerator và LevelLoader.
+        /// Nếu tạo từ dữ liệu chưa kiểm mà có màu không chia hết cho 3, bãi trống nhưng thanh còn xe lẻ
+        /// sẽ là Lost/NoMoves (solver thì coi bãi trống là thắng).
+        /// </summary>
         /// <exception cref="FormatException">Dữ liệu màn sai (xem LevelData.CreateBoard).</exception>
+        /// <exception cref="ArgumentOutOfRangeException">barSize nhỏ hơn 3.</exception>
         public GameSession(LevelData level)
         {
             Level = level ?? throw new ArgumentNullException(nameof(level));

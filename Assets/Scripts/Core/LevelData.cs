@@ -56,8 +56,26 @@ namespace CarMatch.Core
             if (cars == null || cars.Length == 0) errors.Add("Màn không có xe nào.");
             if (barSize < HoldingBar.MatchCount) errors.Add($"barSize = {barSize}, phải >= {HoldingBar.MatchCount}.");
 
-            try { CreateBoard(); }
+            GridBoard board = null;
+            try { board = CreateBoard(); }
             catch (Exception e) when (e is FormatException || e is ArgumentException) { errors.Add(e.Message); }
+
+            // "Bóc lớp" như layers() của level_solver.py: gỡ dần mọi xe đang ra được, bỏ qua thanh chờ.
+            // Xe đã ra được thì mãi ra được (vật chặn chỉ bớt đi), nên xe còn sót lại là xe kẹt vĩnh viễn:
+            // bị vật cản chắn đường, hoặc chặn nhau vòng tròn (ví dụ hai xe đối đầu). Màn đó không thể thắng.
+            if (board != null)
+            {
+                List<Car> movable;
+                while ((movable = board.GetMovableCars()).Count > 0)
+                    foreach (var car in movable) board.TryRemove(car, out _);
+
+                if (!board.IsEmpty)
+                {
+                    var stuck = new List<string>();
+                    foreach (var car in board.Cars) stuck.Add(car.ToString());
+                    errors.Add($"Màn {id}: {board.CarCount} xe không bao giờ ra được (bị vật cản chắn hoặc chặn nhau vòng tròn): {string.Join("; ", stuck)}.");
+                }
+            }
 
             // Mỗi màu phải có bội số của 3 xe, nếu không sẽ không bao giờ dọn sạch thanh chờ.
             if (cars != null)
