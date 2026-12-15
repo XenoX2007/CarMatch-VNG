@@ -1,0 +1,13 @@
+{
+    "name": "CarMatch.Core.Tests",
+    "rootNamespace": "CarMatch.Core.Tests",
+    "references": [
+        "CarMatch.Core"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ]
+}

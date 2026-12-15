@@ -94,6 +94,9 @@ namespace CarMatch.Core
         /// <summary>Xe đang ở ô này, hoặc null.</summary>
         public Car GetCarAt(Cell c) => _occupied.TryGetValue(c, out var car) ? car : null;
 
+        /// <summary>Xe còn trên bãi có Id này, hoặc null (không tồn tại hoặc đã ra khỏi bãi).</summary>
+        public Car GetCar(int id) => _cars.TryGetValue(id, out var car) ? car : null;
+
         /// <summary>Đi từ đầu xe theo hướng mũi xe tới mép lưới, dừng ở vật chặn đầu tiên.</summary>
         public ExitCheck CheckExit(Car car)
         {
