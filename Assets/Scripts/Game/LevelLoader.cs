@@ -18,7 +18,8 @@ namespace CarMatch.Game
     /// <summary>
     /// Đọc StreamingAssets/Levels/index.json rồi đọc từng file màn trong đó bằng UnityWebRequest
     /// (bắt buộc trên WebGL, vì ở đó StreamingAssets là URL chứ không phải thư mục).
-    /// Thêm màn mới: bỏ file JSON vào thư mục Levels và thêm tên file vào index.json; không sửa code.
+    /// Thêm màn mới: đặt file tên level_XX.json (id không trùng) vào thư mục Levels; không sửa code.
+    /// index.json được Editor/LevelIndexGenerator sinh tự động khi bấm Play hoặc build, đừng sửa tay.
     /// </summary>
     public static class LevelLoader
     {

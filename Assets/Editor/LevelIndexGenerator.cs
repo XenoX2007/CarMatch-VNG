@@ -68,9 +68,10 @@ namespace CarMatch.EditorTools
 
         public void OnPreprocessBuild(BuildReport report)
         {
+            // Khi build, cảnh báo (file hỏng / thiếu id) cũng là lỗi: không để bản build thiếu màn mà không ai biết.
             var result = Generate();
-            if (!result.Success)
-                throw new BuildFailedException(LogPrefix + string.Join("\n", result.Errors));
+            if (!result.Success || result.Warnings.Count > 0)
+                throw new BuildFailedException(LogPrefix + string.Join("\n", result.Errors.Concat(result.Warnings)));
         }
 
         // ---- 3. Menu Tools/Regenerate Level Index ----
@@ -130,6 +131,8 @@ namespace CarMatch.EditorTools
             foreach (var group in entries.GroupBy(e => e.id).Where(g => g.Count() > 1))
                 result.Errors.Add($"Trùng id {group.Key}: {string.Join(", ", group.Select(e => e.file))}.");
 
+            WarnAboutDroppedFiles(dir, result);
+
             if (result.Success)
             {
                 result.Files.AddRange(entries.OrderBy(e => e.id).Select(e => e.file));
@@ -141,6 +144,30 @@ namespace CarMatch.EditorTools
 
             LogAll(result);
             return result;
+        }
+
+        /// <summary>
+        /// File có trong index cũ, vẫn còn trên đĩa nhưng không đặt tên level_*.json (ví dụ "bonus.json")
+        /// sẽ bị loại khỏi index mới: cảnh báo để người thêm màn biết phải đổi tên.
+        /// </summary>
+        private static void WarnAboutDroppedFiles(string dir, Result result)
+        {
+            var indexPath = Path.Combine(dir, LevelLoader.IndexFile);
+            if (!File.Exists(indexPath)) return;
+
+            string[] oldFiles;
+            try { oldFiles = JsonUtility.FromJson<Core.LevelIndex>(File.ReadAllText(indexPath).TrimStart('﻿'))?.levels; }
+            catch (ArgumentException) { return; } // index cũ hỏng: sẽ được ghi đè, không cần cảnh báo
+
+            if (oldFiles == null) return;
+            foreach (var file in oldFiles)
+            {
+                if (string.IsNullOrWhiteSpace(file) || !File.Exists(Path.Combine(dir, file))) continue;
+                bool matchesPattern = file.StartsWith("level_", StringComparison.OrdinalIgnoreCase) &&
+                                      file.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+                if (!matchesPattern)
+                    result.Warnings.Add($"{file} có trong index cũ nhưng sẽ bị bỏ vì tên không có dạng {LevelFilePattern}. Hãy đổi tên file.");
+            }
         }
 
         /// <summary>Định dạng giống index.json viết tay: mỗi file một dòng, thụt 4 dấu cách.</summary>
