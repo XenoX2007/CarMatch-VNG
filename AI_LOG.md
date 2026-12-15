@@ -13,6 +13,7 @@ Theo mẫu của đề bài: mỗi dòng là một việc có dùng AI. Mình ch
 | Chép 7 file vào project (15/12) | Claude desktop | Tìm project Unity trên máy, chép 5 file màn vào Assets/StreamingAssets/Levels, solver vào Tools, AI_LOG.md vào thư mục gốc, kiểm tra không ghi đè file nào | TODO |
 | Đọc đề và lên kế hoạch trong repo | Claude Code | Đọc đề, đề xuất kế hoạch | TODO |
 | Code logic thuần C# (15/12) | Claude Code | Viết Car, GridBoard (kiểm tra đường ra, xe/vật cản chặn, kẹt), HoldingBar (xếp theo nhóm màu, ghép 3, đầy là thua) trong asmdef không phụ thuộc Unity; tự kiểm bằng chương trình dotnet giải cả 5 màn | TODO |
+| LevelLoader đọc index.json (15/12) | Claude Code | Thêm index.json; LevelData (khớp JSON, Validate: hướng xe, kích thước, xe chồng nhau, mỗi màu chia hết cho 3); LevelLoader dùng UnityWebRequest + Awaitable, file lỗi thì bỏ qua và báo lỗi; chạy thử trong Editor nạp đủ 5 màn | TODO |
 | Code hiển thị, animation, UI | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
 | Build WebGL và đưa lên itch.io | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |
 | Viết README | TODO (Claude Code hoặc Claude desktop) | TODO | TODO |

@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+
+namespace CarMatch.Core
+{
+    /// <summary>
+    /// Dữ liệu một màn, khớp 1-1 với file JSON trong StreamingAssets/Levels.
+    /// Trường public + [Serializable] để JsonUtility của Unity đọc được.
+    /// </summary>
+    [Serializable]
+    public sealed class LevelData
+    {
+        public int id;
+        public string name;
+        public int width;
+        public int height;
+        public int barSize = 7;
+        public CarData[] cars = Array.Empty<CarData>();
+        public CellData[] obstacles = Array.Empty<CellData>();
+
+        /// <summary>Tạo bãi xe mới (mỗi lần chơi lại gọi lại hàm này). Id xe = vị trí trong mảng cars.</summary>
+        /// <exception cref="FormatException">Dữ liệu màn sai (hướng xe, kích thước, xe chồng nhau...).</exception>
+        public GridBoard CreateBoard()
+        {
+            var carList = new List<Car>(cars?.Length ?? 0);
+            for (int i = 0; i < (cars?.Length ?? 0); i++)
+            {
+                var c = cars[i] ?? throw new FormatException($"Màn {id}: xe thứ {i} rỗng.");
+                carList.Add(new Car(i, new Cell(c.x, c.y), c.length, DirectionExtensions.Parse(c.dir), c.color));
+            }
+
+            var obstacleList = new List<Cell>(obstacles?.Length ?? 0);
+            if (obstacles != null)
+                foreach (var o in obstacles)
+                    if (o != null) obstacleList.Add(new Cell(o.x, o.y));
+
+            try
+            {
+                return new GridBoard(width, height, carList, obstacleList);
+            }
+            catch (ArgumentException e)
+            {
+                throw new FormatException($"Màn {id}: {e.Message}", e);
+            }
+        }
+
+        public HoldingBar CreateHoldingBar() => new HoldingBar(barSize);
+
+        /// <summary>
+        /// Kiểm tra dữ liệu, trả về danh sách lỗi (rỗng = hợp lệ). Không kiểm tra giải được hay không:
+        /// việc đó để solver làm.
+        /// </summary>
+        public List<string> Validate()
+        {
+            var errors = new List<string>();
+            if (cars == null || cars.Length == 0) errors.Add("Màn không có xe nào.");
+            if (barSize < HoldingBar.MatchCount) errors.Add($"barSize = {barSize}, phải >= {HoldingBar.MatchCount}.");
+
+            try { CreateBoard(); }
+            catch (Exception e) when (e is FormatException || e is ArgumentException) { errors.Add(e.Message); }
+
+            // Mỗi màu phải có bội số của 3 xe, nếu không sẽ không bao giờ dọn sạch thanh chờ.
+            if (cars != null)
+            {
+                var perColor = new Dictionary<string, int>();
+                foreach (var c in cars)
+                {
+                    if (c?.color == null) continue;
+                    perColor.TryGetValue(c.color, out int n);
+                    perColor[c.color] = n + 1;
+                }
+                foreach (var kv in perColor)
+                    if (kv.Value % HoldingBar.MatchCount != 0)
+                        errors.Add($"Màu '{kv.Key}' có {kv.Value} xe, không chia hết cho {HoldingBar.MatchCount}.");
+            }
+            return errors;
+        }
+    }
+
+    [Serializable]
+    public sealed class CarData
+    {
+        public int x;
+        public int y;
+        public int length = 2;
+        public string dir;
+        public string color;
+    }
+
+    [Serializable]
+    public sealed class CellData
+    {
+        public int x;
+        public int y;
+    }
+
+    /// <summary>Nội dung Levels/index.json: danh sách file màn theo thứ tự chơi.</summary>
+    [Serializable]
+    public sealed class LevelIndex
+    {
+        public string[] levels = Array.Empty<string>();
+    }
+}
