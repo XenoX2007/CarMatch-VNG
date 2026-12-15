@@ -145,7 +145,7 @@ namespace CarMatch.Game
                 throw new Exception($"{req.error} ({req.url})");
 
             // Bỏ BOM nếu file được lưu dạng "UTF-8 with BOM", JsonUtility không đọc được ký tự này.
-            return req.downloadHandler.text.TrimStart('﻿');
+            return req.downloadHandler.text.TrimStart('\uFEFF');
         }
 
         private static void Fail(LevelLoadResult result, string message)

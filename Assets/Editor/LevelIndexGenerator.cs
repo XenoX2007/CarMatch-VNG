@@ -108,10 +108,13 @@ namespace CarMatch.EditorTools
                 if (string.Equals(file, LevelLoader.IndexFile, StringComparison.OrdinalIgnoreCase)) continue;
 
                 IdOnly data;
+                Core.LevelData level;
                 try
                 {
                     // TrimStart BOM: JsonUtility không đọc được file "UTF-8 with BOM".
-                    data = JsonUtility.FromJson<IdOnly>(File.ReadAllText(path, Encoding.UTF8).TrimStart('﻿'));
+                    var json = File.ReadAllText(path, Encoding.UTF8).TrimStart('\uFEFF');
+                    data = JsonUtility.FromJson<IdOnly>(json);
+                    level = JsonUtility.FromJson<Core.LevelData>(json);
                 }
                 catch (Exception e)
                 {
@@ -119,9 +122,18 @@ namespace CarMatch.EditorTools
                     continue;
                 }
 
-                if (data == null || data.id == int.MinValue)
+                if (data == null || level == null || data.id == int.MinValue)
                 {
                     result.Warnings.Add($"Bỏ qua {file}: thiếu trường \"id\".");
+                    continue;
+                }
+
+                // Cùng phép kiểm tra LevelLoader dùng lúc chạy (xe chồng nhau, hướng sai, màu không chia hết cho 3...).
+                // Màn sai thì LevelLoader cũng sẽ bỏ, nên loại luôn khỏi index; khi build, cảnh báo này làm build dừng.
+                var dataErrors = level.Validate();
+                if (dataErrors.Count > 0)
+                {
+                    result.Warnings.Add($"Bỏ qua {file}: dữ liệu màn sai ({string.Join(" | ", dataErrors)}).");
                     continue;
                 }
                 entries.Add((data.id, file));
