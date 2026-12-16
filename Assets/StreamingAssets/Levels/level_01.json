@@ -4,6 +4,7 @@
   "width": 5,
   "height": 5,
   "barSize": 7,
+  "hint": "Tap a car to drive it out. Match 3 of a color. Don't fill the bar!",
   "cars": [
     {"x": 0, "y": 1, "length": 2, "dir": "up", "color": "red"},
     {"x": 2, "y": 0, "length": 2, "dir": "up", "color": "red"},

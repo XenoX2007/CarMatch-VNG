@@ -15,6 +15,8 @@ namespace CarMatch.Core
         public int width;
         public int height;
         public int barSize = 7;
+        /// <summary>Câu hướng dẫn hiện dưới tên màn; không bắt buộc.</summary>
+        public string hint = "";
         public CarData[] cars = Array.Empty<CarData>();
         public CellData[] obstacles = Array.Empty<CellData>();
 
@@ -28,7 +30,7 @@ namespace CarMatch.Core
                 for (int i = 0; i < (cars?.Length ?? 0); i++)
                 {
                     var c = cars[i] ?? throw new FormatException($"car #{i} is null.");
-                    carList.Add(new Car(i, new Cell(c.x, c.y), c.length, DirectionExtensions.Parse(c.dir), c.color));
+                    carList.Add(new Car(i, new Cell(c.x, c.y), c.length, DirectionExtensions.Parse(c.dir), NormalizeColor(c.color)));
                 }
 
                 var obstacleList = new List<Cell>(obstacles?.Length ?? 0);
@@ -45,6 +47,9 @@ namespace CarMatch.Core
         }
 
         public HoldingBar CreateHoldingBar() => new HoldingBar(barSize);
+
+        /// <summary>"Red", " red" và "red" là một màu: nếu không, xe nhìn giống nhau mà không ghép được.</summary>
+        private static string NormalizeColor(string color) => color?.Trim().ToLowerInvariant();
 
         /// <summary>
         /// Kiểm tra dữ liệu, trả về danh sách lỗi (rỗng = hợp lệ). Không kiểm tra giải được hay không:
@@ -84,8 +89,9 @@ namespace CarMatch.Core
                 foreach (var c in cars)
                 {
                     if (c?.color == null) continue;
-                    perColor.TryGetValue(c.color, out int n);
-                    perColor[c.color] = n + 1;
+                    string color = NormalizeColor(c.color);
+                    perColor.TryGetValue(color, out int n);
+                    perColor[color] = n + 1;
                 }
                 foreach (var kv in perColor)
                     if (kv.Value % HoldingBar.MatchCount != 0)

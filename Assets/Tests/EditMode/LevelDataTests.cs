@@ -55,6 +55,20 @@ namespace CarMatch.Core.Tests
             Assert.AreEqual(1, level.CreateBoard().GetMovableCars().Count, "At first only the top car can exit");
         }
 
+        [Test]
+        public void ColorNames_IgnoreCaseAndSpaces()
+        {
+            // "Red", " red" và "red" vẽ ra giống hệt nhau nên phải ghép được với nhau.
+            var level = Make(3, 1, Car(0, 0, "up"), Car(1, 0, "up"), Car(2, 0, "up"));
+            level.cars[1].color = "Red";
+            level.cars[2].color = " red";
+
+            CollectionAssert.IsEmpty(level.Validate());
+            var session = new GameSession(level);
+            for (int id = 0; id < 3; id++) session.Tap(id);
+            Assert.AreEqual(GameState.Won, session.State);
+        }
+
         private static CarData Car(int x, int y, string dir) =>
             new CarData { x = x, y = y, length = 1, dir = dir, color = "red" };
 

@@ -112,7 +112,7 @@ def gen(W,H,ncol,bar,nobs,seed,tries=4000):
 # Đọc đúng định dạng JSON của game (width, height, barSize, cars[x,y,length,dir,color], obstacles[x,y]).
 def load_level(fp):
     d = json.load(open(fp, encoding='utf-8-sig'))
-    cars = [dict(x=c['x'], y=c['y'], len=c.get('length', 2), dir=c['dir'].strip().lower(), color=c['color']) for c in d['cars']]
+    cars = [dict(x=c['x'], y=c['y'], len=c.get('length', 2), dir=c['dir'].strip().lower(), color=c['color'].strip().lower()) for c in d['cars']]
     obs = [(o['x'], o['y']) for o in d.get('obstacles', [])]
     return d, Level(d['width'], d['height'], d.get('barSize', 7), cars, obs)
 
