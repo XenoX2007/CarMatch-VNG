@@ -12,6 +12,8 @@ namespace CarMatch.Game
     /// </summary>
     public sealed class GameHud : MonoBehaviour
     {
+        private const float ResultPopTime = 0.25f;
+
         [Header("Header")]
         [SerializeField] private RectTransform header;
         [SerializeField] private Text titleText;
@@ -21,6 +23,7 @@ namespace CarMatch.Game
 
         [Header("Result panel")]
         [SerializeField] private GameObject resultPanel;
+        [SerializeField] private RectTransform resultBox;
         [SerializeField] private Text resultTitle;
         [SerializeField] private Text resultMessage;
         [SerializeField] private Button resultButton;
@@ -31,6 +34,12 @@ namespace CarMatch.Game
         [SerializeField] private GameObject levelPanel;
         [SerializeField] private Button levelButtonTemplate;
         [SerializeField] private Button closeLevelsButton;
+        [SerializeField] private Button soundButton;
+        [SerializeField] private Text soundButtonLabel;
+
+        [Header("Start screen")]
+        [SerializeField] private Button startPanel;
+        [SerializeField] private Text gameTitle;
 
         [Header("Loading / errors")]
         [SerializeField] private Text statusText;
@@ -40,6 +49,10 @@ namespace CarMatch.Game
         public event Action RestartClicked;
         public event Action ResultClicked;
         public event Action<int> LevelClicked;
+        public event Action SoundClicked;
+
+        /// <summary>Bất kỳ nút nào, để phát tiếng bấm.</summary>
+        public event Action ButtonClicked;
 
         /// <summary>Phần chiều cao màn hình bị thanh tiêu đề che (0..0.5), để camera chừa chỗ.</summary>
         public float HeaderFraction
@@ -53,15 +66,30 @@ namespace CarMatch.Game
 
         private void Awake()
         {
-            restartButton.onClick.AddListener(() => RestartClicked?.Invoke());
-            resultButton.onClick.AddListener(() => ResultClicked?.Invoke());
-            levelsButton.onClick.AddListener(() => levelPanel.SetActive(true));
-            resultLevelsButton.onClick.AddListener(() => levelPanel.SetActive(true));
-            closeLevelsButton.onClick.AddListener(() => levelPanel.SetActive(false));
+            OnClick(restartButton, () => RestartClicked?.Invoke());
+            OnClick(resultButton, () => ResultClicked?.Invoke());
+            OnClick(levelsButton, () => levelPanel.SetActive(true));
+            OnClick(resultLevelsButton, () => levelPanel.SetActive(true));
+            OnClick(closeLevelsButton, () => levelPanel.SetActive(false));
+            OnClick(soundButton, () => SoundClicked?.Invoke());
+            OnClick(startPanel, () => startPanel.gameObject.SetActive(false));
+            gameTitle.text = Application.productName;
+            startPanel.gameObject.SetActive(false);
             levelButtonTemplate.gameObject.SetActive(false);
             header.gameObject.SetActive(false);
             HidePanels();
         }
+
+        private void OnClick(Button button, Action action) => button.onClick.AddListener(() =>
+        {
+            action(); // làm trước rồi mới phát tiếng: bật tiếng lại thì nghe được ngay
+            ButtonClicked?.Invoke();
+        });
+
+        /// <summary>Màn hình "Tap to Start". Trình duyệt chỉ cho phát tiếng sau lần chạm đầu tiên của người chơi.</summary>
+        public void ShowStart() => startPanel.gameObject.SetActive(true);
+
+        public void ShowSound(bool isOn) => soundButtonLabel.text = isOn ? "Sound: On" : "Sound: Off";
 
         public void ShowStatus(string message) => statusText.text = message;
 
@@ -75,7 +103,7 @@ namespace CarMatch.Game
                 button.gameObject.SetActive(true);
                 button.name = "Level " + (i + 1);
                 button.GetComponentInChildren<Text>().text = LevelTitle(i, levels[i]);
-                button.onClick.AddListener(() => LevelClicked?.Invoke(index));
+                OnClick(button, () => LevelClicked?.Invoke(index));
             }
         }
 
@@ -93,6 +121,7 @@ namespace CarMatch.Game
             resultMessage.text = message;
             resultButtonLabel.text = buttonLabel;
             resultPanel.SetActive(true);
+            StartCoroutine(Tween.Run(ResultPopTime, Ease.OutBack, k => resultBox.localScale = Vector3.one * Mathf.LerpUnclamped(0.7f, 1f, k)));
         }
 
         private static string LevelTitle(int index, LevelData level) => $"{index + 1}. {level.name}";

@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using CarMatch.Core;
@@ -14,14 +15,19 @@ namespace CarMatch.Game
     {
         // Số chỉnh cảm giác điều khiển. Đơn vị: ô, giây, độ.
         private const float DriveSpeed = 16f;
+        private const float MinDriveTime = 0.14f;
         private const float MaxDriveTime = 0.45f;
         private const float TurnSpeed = 90f / 0.07f;
         private const float FlyTime = 0.2f;
-        private const float GarageExitTime = 0.15f;
+        private const float GarageExitTime = 0.2f;
         private const float ShakeTime = 0.18f;
         private const float ShakeDistance = 0.06f;
         private const float WakeTime = 0.15f;
-        private const float PopTime = 0.22f;
+        private const float SquashTime = 0.16f;
+        private const float LiftTime = 0.08f;
+        private const float LiftHeight = 0.3f;
+        private const float GatherTime = 0.14f;
+        private const float PopTime = 0.08f;
         private const float SlideSharpness = 16f;
         private const float BlockedBrightness = 0.62f;
 
@@ -41,6 +47,8 @@ namespace CarMatch.Game
 
         /// <summary>Đang chạy ra, đang bay hoặc đang biến mất.</summary>
         public bool IsAnimating => _move != null;
+
+        public Color BodyColor { get; private set; }
 
         /// <summary>Đã bay tới thanh chờ.</summary>
         public bool IsParked { get; private set; }
@@ -73,7 +81,7 @@ namespace CarMatch.Game
             foreach (var (part, color) in _parts)
                 part.color = new Color(color.r * brightness, color.g * brightness, color.b * brightness, color.a);
             foreach (var light in _headlights) light.enabled = canExit;
-            if (canExit && animate) React(WakeRoutine());
+            if (canExit && animate) React(Tween.Run(WakeTime, Ease.Bump, k => _visual.localScale = Vector3.one * (1f + 0.08f * k)));
         }
 
         /// <summary>Chui từ garage ra ô trước cửa.</summary>
@@ -82,17 +90,19 @@ namespace CarMatch.Game
             var door = transform.position;
             transform.position = from;
             // Giữ lớp của xe đang đỗ để còn nằm dưới mái garage.
-            StartMove(MoveTo(door, GarageExitTime), RestingOrder);
+            StartMove(MoveTo(door, GarageExitTime, Ease.Out), RestingOrder);
         }
 
         /// <summary>Chạy qua từng điểm ra tới đường rồi bay vào chỗ của mình trên thanh chờ.</summary>
-        public void DriveOut(IReadOnlyList<Vector3> route) => StartMove(DriveOutRoutine(route), MovingOrder);
+        /// <param name="onParked">Gọi đúng lúc xe tới thanh chờ.</param>
+        public void DriveOut(IReadOnlyList<Vector3> route, Action onParked) => StartMove(DriveOutRoutine(route, onParked), MovingOrder);
 
         /// <summary>Lắc nhẹ tại chỗ: xe đang bị chặn.</summary>
-        public void Shake() => React(ShakeRoutine());
+        public void Shake() => React(Tween.Run(ShakeTime, Ease.Linear,
+            t => _visual.localPosition = Vector3.right * (Mathf.Sin(t * Mathf.PI * 4f) * ShakeDistance)));
 
-        /// <summary>Phồng lên rồi biến mất khi ghép đủ 3.</summary>
-        public void Pop() => StartMove(PopRoutine(), MovingOrder);
+        /// <summary>Ghép đủ 3: nhấc lên, chụm về giữa bộ ba rồi biến mất.</summary>
+        public void Pop(Vector3 center) => StartMove(PopRoutine(center), MovingOrder);
 
         // ------------------------------------------------------------- diễn hoạt
 
@@ -100,7 +110,7 @@ namespace CarMatch.Game
         {
             // Đã vào thanh: luôn trượt về chỗ của mình, thanh dồn hay chèn thế nào cũng tự chạy theo.
             // 1 - e^(-k*dt): tốc độ trượt như nhau dù máy chạy 30 hay 144 khung hình/giây.
-            if (IsParked)
+            if (IsParked && !IsAnimating)
                 transform.position = Vector3.Lerp(transform.position, SlotPosition, 1f - Mathf.Exp(-SlideSharpness * Time.deltaTime));
         }
 
@@ -131,78 +141,61 @@ namespace CarMatch.Game
             _reaction = StartCoroutine(routine);
         }
 
-        private IEnumerator DriveOutRoutine(IReadOnlyList<Vector3> route)
+        private IEnumerator DriveOutRoutine(IReadOnlyList<Vector3> route, Action onParked)
         {
-            var start = transform.position; // có thể còn đang chui ra khỏi garage
+            var from = transform.position; // có thể còn đang chui ra khỏi garage
             float length = 0f;
-            for (int i = 0; i < route.Count; i++) length += Vector3.Distance(i == 0 ? start : route[i - 1], route[i]);
-            // Lối dài thì chạy nhanh hơn, để người chơi không phải chờ.
-            float speed = Mathf.Max(DriveSpeed, length / MaxDriveTime);
+            for (int i = 0; i < route.Count; i++) length += Vector3.Distance(i == 0 ? from : route[i - 1], route[i]);
 
-            foreach (var point in route)
-                while (transform.position != point)
-                {
-                    var heading = Quaternion.LookRotation(Vector3.forward, point - transform.position);
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, heading, TurnSpeed * Time.deltaTime);
-                    transform.position = Vector3.MoveTowards(transform.position, point, speed * Time.deltaTime);
-                    yield return null;
-                }
-
-            var fromPosition = transform.position;
-            var fromRotation = transform.rotation;
-            for (float t = 0f; t < 1f;)
+            // Đổi quãng đường đã đi thành vị trí trên đường gấp khúc: from -> route[next] là đoạn đang chạy.
+            int next = 0;
+            float passed = 0f; // tổng chiều dài các đoạn đã chạy xong
+            float seconds = Mathf.Clamp(length / DriveSpeed, MinDriveTime, MaxDriveTime);
+            var drive = Tween.Run(seconds, Ease.SoftIn, k =>
             {
-                t = Mathf.Min(1f, t + Time.deltaTime / FlyTime);
-                float eased = 1f - (1f - t) * (1f - t);
+                float segment = Vector3.Distance(from, route[next]);
+                while (next < route.Count - 1 && k * length >= passed + segment)
+                {
+                    passed += segment;
+                    from = route[next++];
+                    segment = Vector3.Distance(from, route[next]);
+                }
+                transform.position = Vector3.Lerp(from, route[next], (k * length - passed) / segment);
+                var heading = Quaternion.LookRotation(Vector3.forward, route[next] - from);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, heading, TurnSpeed * Time.deltaTime);
+            });
+            while (drive.MoveNext()) yield return null;
+
+            var flyFrom = transform.position;
+            var flyRotation = transform.rotation;
+            var fly = Tween.Run(FlyTime, Ease.Out, k =>
+            {
                 // Đọc SlotPosition mỗi khung hình: chỗ đến có thể dời khi xe khác chen vào.
-                transform.position = Vector3.Lerp(fromPosition, SlotPosition, eased);
-                transform.rotation = Quaternion.Slerp(fromRotation, Quaternion.identity, eased);
-                yield return null;
-            }
+                transform.position = Vector3.Lerp(flyFrom, SlotPosition, k);
+                transform.rotation = Quaternion.Slerp(flyRotation, Quaternion.identity, k);
+            });
+            while (fly.MoveNext()) yield return null;
+
             IsParked = true;
+            React(Tween.Run(SquashTime, Ease.Bump, k => _visual.localScale = new Vector3(1f + 0.14f * k, 1f - 0.14f * k, 1f)));
+            onParked();
         }
 
-        private IEnumerator MoveTo(Vector3 goal, float time)
+        private IEnumerator PopRoutine(Vector3 center)
+        {
+            // Nhấc lên êm, rồi bị hút nhanh dần vào giữa, rồi co lại.
+            var lift = MoveTo(SlotPosition + Vector3.up * LiftHeight, LiftTime, Ease.Out);
+            while (lift.MoveNext()) yield return null;
+            var gather = MoveTo(center + Vector3.up * LiftHeight, GatherTime, Ease.In);
+            while (gather.MoveNext()) yield return null;
+            var shrink = Tween.Run(PopTime, Ease.In, k => transform.localScale = Vector3.one * (1f - k));
+            while (shrink.MoveNext()) yield return null;
+        }
+
+        private IEnumerator MoveTo(Vector3 goal, float seconds, Func<float, float> ease)
         {
             var from = transform.position;
-            for (float t = 0f; t < 1f;)
-            {
-                t = Mathf.Min(1f, t + Time.deltaTime / time);
-                transform.position = Vector3.Lerp(from, goal, t);
-                yield return null;
-            }
-        }
-
-        private IEnumerator ShakeRoutine()
-        {
-            for (float t = 0f; t < 1f; t += Time.deltaTime / ShakeTime)
-            {
-                _visual.localPosition = Vector3.right * (Mathf.Sin(t * Mathf.PI * 4f) * ShakeDistance);
-                yield return null;
-            }
-            _visual.localPosition = Vector3.zero;
-        }
-
-        private IEnumerator WakeRoutine()
-        {
-            for (float t = 0f; t < 1f; t += Time.deltaTime / WakeTime)
-            {
-                _visual.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(t * Mathf.PI));
-                yield return null;
-            }
-            _visual.localScale = Vector3.one;
-        }
-
-        private IEnumerator PopRoutine()
-        {
-            for (float t = 0f; t < 1f;)
-            {
-                t = Mathf.Min(1f, t + Time.deltaTime / PopTime);
-                // 0 -> 0.4: phồng tới 1.3 lần; 0.4 -> 1: co về 0.
-                float scale = t < 0.4f ? Mathf.Lerp(1f, 1.3f, t / 0.4f) : Mathf.Lerp(1.3f, 0f, (t - 0.4f) / 0.6f);
-                transform.localScale = Vector3.one * scale;
-                yield return null;
-            }
+            return Tween.Run(seconds, ease, k => transform.position = Vector3.Lerp(from, goal, k));
         }
 
         // ------------------------------------------------------------- dựng hình
@@ -210,6 +203,7 @@ namespace CarMatch.Game
         private void Draw(string colorName, ShapeSprites shapes)
         {
             var (color, symbol) = CarPalette.Get(colorName);
+            BodyColor = color;
             var dark = new Color32(30, 35, 48, 255);
 
             foreach (float x in new[] { -0.36f, 0.36f })

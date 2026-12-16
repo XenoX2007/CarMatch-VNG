@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -13,12 +14,18 @@ namespace CarMatch.Game
         public const float SlotWidth = 1f;
         public const float SlotHeight = 1.1f;
 
+        private const float WarningPulseTime = 0.3f;
+
         private static readonly Color NormalSlot = new Color32(58, 66, 88, 255);
         private static readonly Color DangerSlot = new Color32(140, 58, 70, 255);
 
         private readonly List<CarView> _cars = new List<CarView>();
         private readonly HashSet<CarView> _matched = new HashSet<CarView>();
         private readonly List<SpriteRenderer> _slots = new List<SpriteRenderer>();
+        private bool _inDanger;
+
+        /// <summary>Một bộ ba vừa nổ: ở đâu và màu gì.</summary>
+        public event Action<Vector3, Color> TrioPopped;
 
         /// <summary>Còn xe đang bay tới, hoặc còn bộ ba chưa nổ xong.</summary>
         public bool IsBusy => _matched.Count > 0 || !AllParked(_cars);
@@ -43,9 +50,12 @@ namespace CarMatch.Game
             }
             Layout();
 
-            // Chỉ còn 1 chỗ trống (hoặc đã đầy): đổi màu để báo nguy hiểm.
-            var color = countAfter >= _slots.Count - 1 ? DangerSlot : NormalSlot;
-            foreach (var slot in _slots) slot.color = color;
+            // Chỉ còn 1 chỗ trống (hoặc đã đầy): đổi màu, và phồng nhẹ một cái lúc vừa vào vùng nguy hiểm.
+            bool danger = countAfter >= _slots.Count - 1;
+            if (danger == _inDanger) return;
+            _inDanger = danger;
+            foreach (var slot in _slots) slot.color = danger ? DangerSlot : NormalSlot;
+            if (danger) StartCoroutine(Tween.Run(WarningPulseTime, Ease.Bump, k => transform.localScale = Vector3.one * (1f + 0.05f * k)));
         }
 
         /// <summary>Vị trí trên thanh của logic -> vị trí trong danh sách hình (không đếm các xe đang chờ nổ).</summary>
@@ -65,8 +75,10 @@ namespace CarMatch.Game
             // Chạm nhanh 3 xe liên tiếp thì xe cuối có thể tới trước: đợi đủ cả 3.
             while (!AllParked(trio)) yield return null;
 
-            foreach (var car in trio) car.Pop();
+            var center = (trio[0].SlotPosition + trio[1].SlotPosition + trio[2].SlotPosition) / 3f;
+            foreach (var car in trio) car.Pop(center);
             while (!AllParked(trio)) yield return null;
+            TrioPopped?.Invoke(trio[0].transform.position, trio[0].BodyColor);
 
             foreach (var car in trio)
             {

@@ -27,6 +27,7 @@ namespace CarMatch.Game
         private readonly Dictionary<Garage, GarageView> _garages = new Dictionary<Garage, GarageView>();
         private GridBoard _board;
         private ShapeSprites _shapes;
+        private GameSounds _sounds;
         private HoldingBarView _bar;
 
         /// <summary>Vùng phải nhìn thấy: bãi, đường, thanh chờ và lề.</summary>
@@ -35,9 +36,10 @@ namespace CarMatch.Game
         /// <summary>Thanh chờ còn chuyển động chưa xong (đợi xong mới hiện bảng thắng/thua).</summary>
         public bool IsBusy => _bar.IsBusy;
 
-        public static BoardView Create(GameSession session, ShapeSprites shapes)
+        public static BoardView Create(GameSession session, ShapeSprites shapes, GameSounds sounds)
         {
             var view = new GameObject("Board").AddComponent<BoardView>();
+            view._sounds = sounds;
             view.Build(session, shapes);
             return view;
         }
@@ -85,6 +87,7 @@ namespace CarMatch.Game
             float centerY = roadY - 0.45f - BarGap - HoldingBarView.SlotHeight / 2f;
             _bar = new GameObject("HoldingBar").AddComponent<HoldingBarView>();
             _bar.transform.SetParent(transform, false);
+            _bar.TrioPopped += OnTrioPopped;
             _bar.transform.localPosition = new Vector3(0f, centerY);
             _shapes.AddBox(_bar.transform, "Tray", Vector2.zero, barWidth + 0.2f, HoldingBarView.SlotHeight + 0.2f, LotColor, 0);
             for (int i = 0; i < capacity; i++)
@@ -104,11 +107,16 @@ namespace CarMatch.Game
         private Vector3 CellToWorld(Cell c) => new Vector3(c.X - (_board.Width - 1) / 2f, c.Y - (_board.Height - 1) / 2f);
 
         /// <summary>Diễn lại một lần chạm.</summary>
-        /// <param name="barCount">Số xe trên thanh chờ (của logic) sau lần chạm.</param>
-        public void Play(TapResult result, int barCount)
+        /// <param name="bar">Thanh chờ của logic, sau lần chạm.</param>
+        public void Play(TapResult result, HoldingBar bar)
         {
-            if (result.Outcome == TapOutcome.Blocked) _cars[result.Car.Id].Shake();
+            if (result.Outcome == TapOutcome.Blocked)
+            {
+                _cars[result.Car.Id].Shake();
+                _sounds.Blocked();
+            }
             if (result.Outcome != TapOutcome.Exited) return;
+            _sounds.Drive();
 
             // Bắt đầu từ chính ô của xe: nếu xe còn đang chui khỏi garage thì phải ra hết cửa rồi mới rẽ.
             // Lối của logic dừng ở hàng sát đường; thêm ô dưới nó là mặt đường.
@@ -121,7 +129,7 @@ namespace CarMatch.Game
             }
             route.Add(CellToWorld(new Cell(last.X, -1)));
             var car = _cars[result.Car.Id];
-            car.DriveOut(route);
+            car.DriveOut(route, ParkSound(result, bar));
 
             if (result.Released != null)
             {
@@ -133,7 +141,31 @@ namespace CarMatch.Game
 
             var matched = result.IsMatch ? new CarView[result.Matched.Count] : Array.Empty<CarView>();
             for (int i = 0; i < matched.Length; i++) matched[i] = _cars[result.Matched[i].Id];
-            _bar.Receive(car, result.InsertIndex, matched, barCount);
+            _bar.Receive(car, result.InsertIndex, matched, bar.Count);
+        }
+
+        /// <summary>Tiếng phát khi xe tới thanh chờ. Tính ngay lúc chạm, vì khi xe tới nơi thì thanh của logic có thể đã đổi.</summary>
+        private Action ParkSound(TapResult result, HoldingBar bar)
+        {
+            if (result.IsMatch || result.EndedGame) return () => { }; // đã có tiếng ghép 3 hoặc tiếng thua
+            if (bar.Count == bar.Capacity - 1) return _sounds.Warning;
+
+            int sameColor = bar.CountOf(result.Car.Color);
+            return () => _sounds.Park(sameColor);
+        }
+
+        private void OnTrioPopped(Vector3 position, Color color)
+        {
+            _sounds.Match();
+            Burst.Play(transform, position, _shapes, new[] { color, Color.white }, 12, 3.5f, 0.4f, 4f);
+        }
+
+        /// <summary>Pháo giấy khi thắng màn, bắn từ giữa bãi.</summary>
+        public void Celebrate()
+        {
+            var colors = new List<Color>();
+            foreach (string name in new[] { "red", "blue", "green", "yellow", "purple", "orange" }) colors.Add(CarPalette.Get(name).color);
+            Burst.Play(transform, Vector3.zero, _shapes, colors, 60, 9f, 1.4f, 9f);
         }
 
         private CarView AddCar(Car car)

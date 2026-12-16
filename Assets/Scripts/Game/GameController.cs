@@ -14,6 +14,7 @@ namespace CarMatch.Game
     public sealed class GameController : MonoBehaviour
     {
         private const float ResultDelay = 0.35f;
+        private const float CelebrateTime = 0.9f;
 
         [SerializeField] private Camera gameCamera;
         [SerializeField] private GameHud hud;
@@ -22,15 +23,21 @@ namespace CarMatch.Game
         [SerializeField] private Material spriteMaterial;
 
         private ShapeSprites _shapes;
+        private GameSounds _sounds;
         private IReadOnlyList<LevelData> _levels = Array.Empty<LevelData>();
         private int _levelIndex;
         private GameSession _session;
         private BoardView _board;
+        private int _mostSlotsUsed;
         private Coroutine _resultRoutine;
 
         private async void Start()
         {
             _shapes = new ShapeSprites(spriteMaterial);
+            _sounds = gameObject.AddComponent<GameSounds>();
+            hud.ButtonClicked += _sounds.Button;
+            hud.SoundClicked += OnSoundClicked;
+            hud.ShowSound(!_sounds.IsMuted);
             hud.RestartClicked += () => StartLevel(_levelIndex);
             hud.LevelClicked += StartLevel;
             hud.ResultClicked += OnResultClicked;
@@ -52,6 +59,7 @@ namespace CarMatch.Game
                 _levels = result.Levels;
                 hud.BuildLevelButtons(_levels);
                 StartLevel(0);
+                hud.ShowStart();
             }
             catch (OperationCanceledException)
             {
@@ -88,8 +96,9 @@ namespace CarMatch.Game
             if (_board != null) Destroy(_board.gameObject);
 
             _levelIndex = index;
+            _mostSlotsUsed = 0;
             _session = new GameSession(_levels[index]);
-            _board = BoardView.Create(_session, _shapes);
+            _board = BoardView.Create(_session, _shapes, _sounds);
             hud.ShowLevel(index, _levels[index]);
             FitCamera();
         }
@@ -97,7 +106,8 @@ namespace CarMatch.Game
         private void Tap(Cell cell)
         {
             var result = _session.Tap(cell);
-            _board.Play(result, _session.Bar.Count);
+            _board.Play(result, _session.Bar);
+            _mostSlotsUsed = Mathf.Max(_mostSlotsUsed, _session.Bar.Count);
             if (result.EndedGame) _resultRoutine = StartCoroutine(ShowResultWhenSettled());
         }
 
@@ -105,23 +115,40 @@ namespace CarMatch.Game
         {
             while (_board.IsBusy) yield return null;
             yield return new WaitForSeconds(ResultDelay);
+
+            bool won = _session.State == GameState.Won;
+            if (won)
+            {
+                // Pháo giấy trước, bảng sau: bảng kết quả nằm trên nên sẽ che mất pháo giấy.
+                _sounds.Win();
+                _board.Celebrate();
+                yield return new WaitForSeconds(CelebrateTime);
+            }
             _resultRoutine = null;
 
-            if (_session.State == GameState.Won)
+            if (won)
             {
                 bool isLast = _levelIndex == _levels.Count - 1;
                 hud.ShowResult(
                     isLast ? "All Levels Cleared!" : "Level Cleared!",
-                    $"Finished in {_session.MoveCount} moves.",
+                    $"Most slots used: {_mostSlotsUsed}/{_session.Bar.Capacity}",
                     isLast ? "Play From Start" : "Next Level");
             }
             else
             {
+                _sounds.Lose();
+                string reason = _session.LoseReason == LoseReason.BarFull ? "The holding bar is full." : "No car can move.";
                 hud.ShowResult(
                     "Game Over",
-                    _session.LoseReason == LoseReason.BarFull ? "The holding bar is full." : "No car can move.",
+                    $"{reason} Cars left: {_session.Board.CarCount}",
                     "Try Again");
             }
+        }
+
+        private void OnSoundClicked()
+        {
+            _sounds.ToggleMute();
+            hud.ShowSound(!_sounds.IsMuted);
         }
 
         private void OnResultClicked()

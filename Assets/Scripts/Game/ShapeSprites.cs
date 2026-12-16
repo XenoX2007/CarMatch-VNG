@@ -12,6 +12,9 @@ namespace CarMatch.Game
     {
         private const int Size = 64;
         private const float CornerPixels = 20f;
+        /// <summary>Ô nhỏ được vẽ to gấp 4 rồi thu lại, xem AddBox.</summary>
+        public const float SmallBoxScale = 0.25f;
+
         private const float BoxPixelsPerUnit = 125f; // 20 px / 125 = góc bo 0.16 ô
 
         private readonly Material _material;
@@ -41,7 +44,7 @@ namespace CarMatch.Game
         public SpriteRenderer AddBox(Transform parent, string name, Vector2 localPosition, float width, float height, Color color, int order)
         {
             // Ô 9 mảnh không nhỏ hơn 2 góc bo được, nên mảnh nhỏ thì vẽ ở cỡ gấp 4 rồi thu lại.
-            float shrink = Mathf.Min(width, height) < 0.4f ? 0.25f : 1f;
+            float shrink = Mathf.Min(width, height) < 0.4f ? SmallBoxScale : 1f;
             var part = Add(parent, name, _roundedBox, localPosition, color, order);
             part.drawMode = SpriteDrawMode.Sliced;
             part.size = new Vector2(width, height) / shrink;
