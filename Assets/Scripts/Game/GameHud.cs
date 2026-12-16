@@ -70,7 +70,7 @@ namespace CarMatch.Game
         {
             for (int i = 0; i < levels.Count; i++)
             {
-                int index = i; // biến riêng cho từng vòng lặp, nếu không mọi nút đều mở màn cuối
+                int index = i; // biến riêng cho từng vòng lặp; dùng thẳng i thì mọi nút đều gửi i = số màn (vượt mảng)
                 var button = Instantiate(levelButtonTemplate, levelButtonTemplate.transform.parent);
                 button.gameObject.SetActive(true);
                 button.name = "Level " + (i + 1);

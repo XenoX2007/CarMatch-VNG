@@ -30,7 +30,7 @@ namespace CarMatch.Game
 
         private async void Start()
         {
-            _shapes = new ShapeSprites();
+            _shapes = new ShapeSprites(spriteMaterial);
             hud.RestartClicked += () => StartLevel(_levelIndex);
             hud.LevelClicked += StartLevel;
             hud.ResultClicked += OnResultClicked;
@@ -76,8 +76,7 @@ namespace CarMatch.Game
         {
             if (_board == null) return; // chưa nạp xong màn
             var world = gameCamera.ScreenToWorldPoint(screenPosition);
-            var car = _session.Board.GetCarAt(_board.WorldToCell(world));
-            if (car != null) Tap(car.Id);
+            Tap(_board.WorldToCell(world));
         }
 
         /// <summary>Bắt đầu (hoặc chơi lại) một màn: ván mới, hình mới.</summary>
@@ -90,14 +89,14 @@ namespace CarMatch.Game
 
             _levelIndex = index;
             _session = new GameSession(_levels[index]);
-            _board = BoardView.Create(_session, _shapes, spriteMaterial);
+            _board = BoardView.Create(_session, _shapes);
             hud.ShowLevel(index, _levels[index]);
             FitCamera();
         }
 
-        private void Tap(int carId)
+        private void Tap(Cell cell)
         {
-            var result = _session.Tap(carId);
+            var result = _session.Tap(cell);
             _board.Play(result, _session.Bar.Count);
             if (result.EndedGame) _resultRoutine = StartCoroutine(ShowResultWhenSettled());
         }

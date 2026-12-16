@@ -11,7 +11,7 @@ namespace CarMatch.Game
     public sealed class HoldingBarView : MonoBehaviour
     {
         public const float SlotWidth = 1f;
-        public const float SlotHeight = 1.6f;
+        public const float SlotHeight = 1.1f;
 
         private static readonly Color NormalSlot = new Color32(58, 66, 88, 255);
         private static readonly Color DangerSlot = new Color32(140, 58, 70, 255);
@@ -35,7 +35,6 @@ namespace CarMatch.Game
         /// <param name="countAfter">Số xe trên thanh của logic sau lần chạm.</param>
         public void Receive(CarView car, int insertIndex, IReadOnlyList<CarView> matched, int countAfter)
         {
-            car.SlotScale = Mathf.Min(0.78f, (SlotHeight - 0.2f) / car.Car.Length);
             _cars.Insert(ToVisualIndex(insertIndex), car);
             if (matched.Count > 0)
             {

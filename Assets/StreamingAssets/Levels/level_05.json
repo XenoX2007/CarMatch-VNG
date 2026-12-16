@@ -1,28 +1,14 @@
 {
   "id": 5,
   "name": "Packed Lot",
-  "width": 8,
-  "height": 8,
-  "barSize": 5,
-  "cars": [
-    {"x": 5, "y": 4, "length": 2, "dir": "down", "color": "yellow"},
-    {"x": 1, "y": 0, "length": 2, "dir": "right", "color": "purple"},
-    {"x": 5, "y": 1, "length": 2, "dir": "left", "color": "yellow"},
-    {"x": 4, "y": 5, "length": 2, "dir": "down", "color": "yellow"},
-    {"x": 5, "y": 7, "length": 2, "dir": "left", "color": "orange"},
-    {"x": 6, "y": 5, "length": 2, "dir": "right", "color": "red"},
-    {"x": 2, "y": 6, "length": 2, "dir": "up", "color": "blue"},
-    {"x": 0, "y": 5, "length": 2, "dir": "down", "color": "blue"},
-    {"x": 2, "y": 5, "length": 2, "dir": "right", "color": "green"},
-    {"x": 6, "y": 6, "length": 2, "dir": "right", "color": "orange"},
-    {"x": 1, "y": 1, "length": 2, "dir": "left", "color": "blue"},
-    {"x": 7, "y": 3, "length": 2, "dir": "up", "color": "red"},
-    {"x": 2, "y": 2, "length": 2, "dir": "up", "color": "green"},
-    {"x": 3, "y": 3, "length": 2, "dir": "down", "color": "green"},
-    {"x": 6, "y": 0, "length": 2, "dir": "right", "color": "purple"},
-    {"x": 3, "y": 1, "length": 2, "dir": "left", "color": "purple"},
-    {"x": 4, "y": 2, "length": 2, "dir": "right", "color": "orange"},
-    {"x": 4, "y": 6, "length": 2, "dir": "right", "color": "red"}
+  "barSize": 7,
+  "rows": [
+    "RRO#YBP",
+    "B1GOO2Y",
+    "YB#B#RR",
+    "#ROOPP#",
+    "G3B#GYR",
+    "RO#R#G#"
   ],
-  "obstacles": [{"x": 1, "y": 5}, {"x": 3, "y": 4}, {"x": 6, "y": 1}, {"x": 7, "y": 1}]
+  "garages": ["PBP", "YGG", "YRP"]
 }

@@ -1,19 +1,12 @@
 {
   "id": 2,
-  "name": "Cars Block Cars",
-  "width": 5,
-  "height": 6,
+  "name": "Inside Out",
   "barSize": 7,
-  "cars": [
-    {"x": 1, "y": 3, "length": 2, "dir": "left", "color": "blue"},
-    {"x": 3, "y": 3, "length": 2, "dir": "right", "color": "red"},
-    {"x": 3, "y": 4, "length": 2, "dir": "up", "color": "green"},
-    {"x": 2, "y": 0, "length": 2, "dir": "up", "color": "blue"},
-    {"x": 2, "y": 2, "length": 2, "dir": "left", "color": "red"},
-    {"x": 0, "y": 4, "length": 2, "dir": "right", "color": "green"},
-    {"x": 4, "y": 1, "length": 2, "dir": "left", "color": "blue"},
-    {"x": 4, "y": 0, "length": 2, "dir": "left", "color": "green"},
-    {"x": 0, "y": 1, "length": 2, "dir": "down", "color": "red"}
-  ],
-  "obstacles": []
+  "hint": "Only cars with headlights on can leave.",
+  "rows": [
+    "#RYR#",
+    "RGBBG",
+    "GYBRR",
+    "##YR#"
+  ]
 }

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CarMatch.Game
 {
     /// <summary>
-    /// Hai hình duy nhất của game, tự vẽ bằng code nên không cần file ảnh: ô vuông bo góc và tam giác (mũi tên).
+    /// Các hình của game, tự vẽ bằng code nên không cần file ảnh: ô vuông bo góc và 6 ký hiệu trên nóc xe.
     /// Không giữ trong biến static: bấm Play không nạp lại domain, texture tĩnh sẽ thành tham chiếu chết ở lần Play sau.
     /// GameController tạo một bộ và gọi Dispose khi thoát.
     /// </summary>
@@ -14,23 +14,61 @@ namespace CarMatch.Game
         private const float CornerPixels = 20f;
         private const float BoxPixelsPerUnit = 125f; // 20 px / 125 = góc bo 0.16 ô
 
-        /// <summary>Ô vuông bo góc, cắt 9 mảnh: kéo dài bao nhiêu thì góc vẫn tròn đều.</summary>
-        public Sprite RoundedBox { get; }
+        private readonly Material _material;
+        private readonly Sprite _roundedBox; // cắt 9 mảnh: kéo dài bao nhiêu thì góc vẫn tròn đều
+        private readonly Sprite[] _symbols = new Sprite[Enum.GetValues(typeof(CarSymbol)).Length];
 
-        /// <summary>Tam giác chỉ lên trên, cạnh 1 đơn vị.</summary>
-        public Sprite Triangle { get; }
-
-        public ShapeSprites()
+        public ShapeSprites(Material material)
         {
-            RoundedBox = Create("RoundedBox", BoxPixelsPerUnit, Vector4.one * (CornerPixels + 2f), RoundedBoxAlpha);
-            Triangle = Create("Triangle", Size, Vector4.zero, TriangleAlpha);
+            _material = material;
+            _roundedBox = Create("RoundedBox", BoxPixelsPerUnit, Vector4.one * (CornerPixels + 2f), RoundedBoxAlpha);
+            for (int i = 0; i < _symbols.Length; i++)
+            {
+                var symbol = (CarSymbol)i;
+                _symbols[i] = Create(symbol.ToString(), Size, Vector4.zero, (x, y) => SymbolAlpha(symbol, x, y));
+            }
         }
 
         public void Dispose()
         {
-            Release(RoundedBox);
-            Release(Triangle);
+            Release(_roundedBox);
+            foreach (var symbol in _symbols) Release(symbol);
         }
+
+        // ------------------------------------------------------------- thêm hình vào scene
+
+        /// <summary>Thêm một ô vuông bo góc làm con của parent.</summary>
+        public SpriteRenderer AddBox(Transform parent, string name, Vector2 localPosition, float width, float height, Color color, int order)
+        {
+            // Ô 9 mảnh không nhỏ hơn 2 góc bo được, nên mảnh nhỏ thì vẽ ở cỡ gấp 4 rồi thu lại.
+            float shrink = Mathf.Min(width, height) < 0.4f ? 0.25f : 1f;
+            var part = Add(parent, name, _roundedBox, localPosition, color, order);
+            part.drawMode = SpriteDrawMode.Sliced;
+            part.size = new Vector2(width, height) / shrink;
+            part.transform.localScale = Vector3.one * shrink;
+            return part;
+        }
+
+        public SpriteRenderer AddSymbol(Transform parent, CarSymbol symbol, float size, Color color, int order)
+        {
+            var part = Add(parent, "Symbol", _symbols[(int)symbol], Vector2.zero, color, order);
+            part.transform.localScale = Vector3.one * size;
+            return part;
+        }
+
+        private SpriteRenderer Add(Transform parent, string name, Sprite sprite, Vector2 localPosition, Color color, int order)
+        {
+            var part = new GameObject(name).AddComponent<SpriteRenderer>();
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPosition;
+            part.sharedMaterial = _material;
+            part.sprite = sprite;
+            part.color = color;
+            part.sortingOrder = order;
+            return part;
+        }
+
+        // ------------------------------------------------------------- vẽ texture
 
         private static void Release(Sprite sprite)
         {
@@ -39,6 +77,7 @@ namespace CarMatch.Game
             UnityEngine.Object.Destroy(sprite);
         }
 
+        /// <param name="alphaAt">Số pixel từ điểm (x, y) vào tới rìa hình: dương là trong hình, âm là ngoài.</param>
         private static Sprite Create(string name, float pixelsPerUnit, Vector4 border, Func<float, float, float> alphaAt)
         {
             var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
@@ -52,7 +91,7 @@ namespace CarMatch.Game
                 for (int x = 0; x < Size; x++)
                 {
                     // Alpha giảm dần trong 1 pixel ở rìa để cạnh không bị răng cưa.
-                    float alpha = Mathf.Clamp01(alphaAt(x + 0.5f, y + 0.5f));
+                    float alpha = Mathf.Clamp01(alphaAt(x + 0.5f, y + 0.5f) + 0.5f);
                     pixels[y * Size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
                 }
             texture.SetPixels32(pixels);
@@ -67,15 +106,32 @@ namespace CarMatch.Game
             const float core = half - 1f - CornerPixels;
             float dx = Mathf.Max(Mathf.Abs(x - half) - core, 0f);
             float dy = Mathf.Max(Mathf.Abs(y - half) - core, 0f);
-            return CornerPixels - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f;
+            return CornerPixels - Mathf.Sqrt(dx * dx + dy * dy);
         }
 
-        private static float TriangleAlpha(float x, float y)
+        private static float SymbolAlpha(CarSymbol symbol, float x, float y)
         {
-            const float margin = 4f;
-            float halfWidthHere = (Size - margin - y) * 0.5f; // hẹp dần về đỉnh
-            float side = halfWidthHere - Mathf.Abs(x - Size / 2f);
-            return Mathf.Min(side, y - margin) + 0.5f;
+            // Đưa gốc toạ độ về tâm hình; mọi ký hiệu nằm trong bán kính 30 pixel.
+            x -= Size / 2f;
+            y -= Size / 2f;
+            float ax = Mathf.Abs(x), ay = Mathf.Abs(y);
+            switch (symbol)
+            {
+                case CarSymbol.Square: return 24f - Mathf.Max(ax, ay);
+                case CarSymbol.Diamond: return (30f - ax - ay) * 0.7f;
+                case CarSymbol.Plus: return Mathf.Max(Mathf.Min(28f - ax, 10f - ay), Mathf.Min(10f - ax, 28f - ay));
+                case CarSymbol.Triangle: return Mathf.Min((28f - y) * 0.5f - ax, y + 24f);
+                case CarSymbol.Star:
+                    // Gập 5 cánh về một cánh, rồi xét điểm nằm bên nào của cạnh nối đỉnh cánh với góc lõm.
+                    float wedge = Mathf.PI * 2f / 5f;
+                    float angle = Mathf.Abs(Mathf.Repeat(Mathf.Atan2(x, y) + wedge / 2f, wedge) - wedge / 2f);
+                    float radius = Mathf.Sqrt(x * x + y * y);
+                    var point = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * radius;
+                    var tip = new Vector2(0f, 30f);
+                    var edge = (new Vector2(Mathf.Sin(wedge / 2f), Mathf.Cos(wedge / 2f)) * 14f - tip).normalized;
+                    return edge.y * (point.x - tip.x) - edge.x * (point.y - tip.y);
+                default: return 26f - Mathf.Sqrt(x * x + y * y); // Circle
+            }
         }
     }
 }

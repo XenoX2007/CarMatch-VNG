@@ -3,150 +3,176 @@ using System.Collections.Generic;
 
 namespace CarMatch.Core
 {
-    /// <summary>Kết quả kiểm tra đường ra của một xe.</summary>
-    public sealed class ExitCheck
+    /// <summary>Kết quả khi lấy một xe ra khỏi bãi.</summary>
+    public sealed class TakeResult
     {
-        /// <summary>Đường ra thông tới mép lưới.</summary>
-        public bool CanExit { get; }
-
-        /// <summary>
-        /// Các ô trống xe đi qua, tính từ ô ngay trước đầu xe. Nếu xe ra được: tới mép lưới.
-        /// Nếu bị chặn: dừng ngay trước vật chặn (để làm animation "xe húc rồi lùi lại").
-        /// </summary>
+        /// <summary>Các ô trống xe chạy qua, từ ô kề xe tới hàng sát đường. Rỗng nếu xe đã ở hàng sát đường.</summary>
         public IReadOnlyList<Cell> Path { get; }
 
-        /// <summary>Xe chặn đường gần nhất, hoặc null.</summary>
-        public Car BlockingCar { get; }
+        /// <summary>Garage vừa nhả xe vào ô xe này bỏ trống, hoặc null.</summary>
+        public Garage Garage { get; }
 
-        /// <summary>Vật chặn gần nhất là vật cản (xe này sẽ không bao giờ ra được).</summary>
-        public bool BlockedByObstacle { get; }
+        /// <summary>Xe vừa ra khỏi garage, hoặc null.</summary>
+        public Car Released { get; }
 
-        /// <summary>Ô của vật chặn đầu tiên (xe hoặc vật cản). Chỉ có nghĩa khi !CanExit.</summary>
-        public Cell BlockedAt { get; }
-
-        internal ExitCheck(bool canExit, IReadOnlyList<Cell> path, Car blockingCar, bool blockedByObstacle, Cell blockedAt)
+        internal TakeResult(IReadOnlyList<Cell> path, Garage garage, Car released)
         {
-            CanExit = canExit;
             Path = path;
-            BlockingCar = blockingCar;
-            BlockedByObstacle = blockedByObstacle;
-            BlockedAt = blockedAt;
+            Garage = garage;
+            Released = released;
         }
     }
 
     /// <summary>
-    /// Bãi xe: lưới width x height, các xe và vật cản. Không phụ thuộc Unity.
-    /// Luật: chạm vào xe thì xe chạy thẳng theo hướng mũi xe; xe chỉ ra được nếu
-    /// mọi ô từ đầu xe tới mép lưới đều trống (không xe, không vật cản).
+    /// Bãi xe: lưới ô gồm tường, garage, xe và ô trống; đường nằm ngay dưới hàng y = 0. Không phụ thuộc Unity.
+    /// Luật: xe ra được nếu nó ở hàng y = 0, hoặc kề một ô trống có lối trống thông ra đường.
     /// </summary>
     public sealed class GridBoard
     {
-        private readonly Dictionary<Cell, Car> _occupied = new Dictionary<Cell, Car>();
-        private readonly HashSet<Cell> _obstacles = new HashSet<Cell>();
-        private readonly Dictionary<int, Car> _cars = new Dictionary<int, Car>();
+        // Thứ tự này quyết định xe chọn lối nào khi có nhiều lối ngắn bằng nhau: ưu tiên đi xuống.
+        private static readonly Cell[] Neighbors = { new Cell(0, -1), new Cell(-1, 0), new Cell(1, 0), new Cell(0, 1) };
+
+        private readonly Dictionary<Cell, Car> _cars = new Dictionary<Cell, Car>();
+        private readonly HashSet<Cell> _walls;
+        private readonly List<Garage> _garages;
+
+        // Với mỗi ô trống thông ra đường: còn mấy ô nữa thì tới đường. Tính lại sau mỗi lần bãi thay đổi.
+        private Dictionary<Cell, int> _distance;
 
         public int Width { get; }
         public int Height { get; }
+        public IReadOnlyCollection<Car> Cars => _cars.Values;
+        public IReadOnlyCollection<Cell> Walls => _walls;
+        public IReadOnlyList<Garage> Garages => _garages;
 
-        /// <summary>Bản sao danh sách xe còn trên bãi: duyệt rồi TryRemove trong vòng lặp vẫn an toàn.</summary>
-        public IReadOnlyList<Car> Cars => new List<Car>(_cars.Values);
-        public IReadOnlyCollection<Cell> Obstacles => _obstacles;
-        public int CarCount => _cars.Count;
-        public bool IsEmpty => _cars.Count == 0;
-
-        /// <exception cref="ArgumentException">Xe/vật cản nằm ngoài lưới, chồng lên nhau, hoặc trùng Id.</exception>
-        public GridBoard(int width, int height, IEnumerable<Car> cars, IEnumerable<Cell> obstacles = null)
+        /// <summary>Số xe còn lại, tính cả xe trong garage.</summary>
+        public int CarCount
         {
-            if (width < 1 || height < 1)
-                throw new ArgumentException($"Invalid grid size: {width}x{height}.");
+            get
+            {
+                int count = _cars.Count;
+                foreach (var garage in _garages) count += garage.Count;
+                return count;
+            }
+        }
 
+        public bool IsEmpty => CarCount == 0;
+
+        /// <summary>LevelData.CreateBoard là nơi dựng bãi từ JSON và báo lỗi dữ liệu.</summary>
+        public GridBoard(int width, int height, IEnumerable<Car> cars, IEnumerable<Cell> walls, IEnumerable<Garage> garages)
+        {
             Width = width;
             Height = height;
+            _walls = new HashSet<Cell>(walls);
+            _garages = new List<Garage>(garages);
+            foreach (var car in cars) _cars.Add(car.Cell, car);
 
-            if (obstacles != null)
-            {
-                foreach (var o in obstacles)
-                {
-                    if (!IsInside(o)) throw new ArgumentException($"Obstacle {o} is outside the {width}x{height} grid.");
-                    if (!_obstacles.Add(o)) throw new ArgumentException($"Obstacle {o} is declared twice.");
-                }
-            }
-
-            if (cars == null) throw new ArgumentNullException(nameof(cars));
-            foreach (var car in cars)
-            {
-                if (_cars.ContainsKey(car.Id)) throw new ArgumentException($"Duplicate car Id: {car.Id}.");
-                foreach (var c in car.Cells)
-                {
-                    if (!IsInside(c)) throw new ArgumentException($"{car} has cell {c} outside the {width}x{height} grid.");
-                    if (_obstacles.Contains(c)) throw new ArgumentException($"{car} overlaps an obstacle at {c}.");
-                    if (_occupied.TryGetValue(c, out var other)) throw new ArgumentException($"{car} overlaps {other} at {c}.");
-                    _occupied[c] = car;
-                }
-                _cars.Add(car.Id, car);
-            }
+            // Ô trước cửa có thể trống sẵn từ đầu màn.
+            foreach (var garage in _garages) TryRelease(garage);
+            _distance = MeasureFromRoad();
         }
 
-        public bool IsInside(Cell c) => c.X >= 0 && c.X < Width && c.Y >= 0 && c.Y < Height;
-        public bool IsObstacle(Cell c) => _obstacles.Contains(c);
-        public bool Contains(Car car) => car != null && _cars.TryGetValue(car.Id, out var c) && ReferenceEquals(c, car);
+        /// <summary>Xe đang đỗ ở ô này, hoặc null.</summary>
+        public Car GetCarAt(Cell cell) => _cars.TryGetValue(cell, out var car) ? car : null;
 
-        /// <summary>Xe đang ở ô này, hoặc null.</summary>
-        public Car GetCarAt(Cell c) => _occupied.TryGetValue(c, out var car) ? car : null;
-
-        /// <summary>Xe còn trên bãi có Id này, hoặc null (không tồn tại hoặc đã ra khỏi bãi).</summary>
-        public Car GetCar(int id) => _cars.TryGetValue(id, out var car) ? car : null;
-
-        /// <summary>Đi từ đầu xe theo hướng mũi xe tới mép lưới, dừng ở vật chặn đầu tiên.</summary>
-        public ExitCheck CheckExit(Car car)
+        public bool CanExit(Car car)
         {
-            if (!Contains(car)) throw new ArgumentException($"{car} is no longer on the board.", nameof(car));
-
-            var step = car.Direction.ToOffset();
-            var path = new List<Cell>();
-            for (var c = car.Head + step; IsInside(c); c += step)
-            {
-                if (_obstacles.Contains(c)) return new ExitCheck(false, path, null, true, c);
-                if (_occupied.TryGetValue(c, out var blocker)) return new ExitCheck(false, path, blocker, false, c);
-                path.Add(c);
-            }
-            return new ExitCheck(true, path, null, false, default);
+            if (car.Cell.Y == 0) return true;
+            foreach (var step in Neighbors)
+                if (_distance.ContainsKey(car.Cell + step)) return true;
+            return false;
         }
 
-        public bool CanExit(Car car) => CheckExit(car).CanExit;
-
-        /// <summary>Nếu xe ra được thì gỡ khỏi bãi. Trả về kết quả kiểm tra trong mọi trường hợp.</summary>
-        public ExitCheck TryRemove(Car car, out bool removed)
-        {
-            var check = CheckExit(car);
-            removed = check.CanExit;
-            if (removed)
-            {
-                foreach (var c in car.Cells) _occupied.Remove(c);
-                _cars.Remove(car.Id);
-            }
-            return check;
-        }
-
-        /// <summary>Các xe hiện có đường ra.</summary>
         public List<Car> GetMovableCars()
         {
             var result = new List<Car>();
             foreach (var car in _cars.Values)
-                if (CheckExit(car).CanExit) result.Add(car);
+                if (CanExit(car)) result.Add(car);
             return result;
         }
 
-        /// <summary>Còn xe trên bãi nhưng không xe nào ra được = kẹt (thua).</summary>
-        public bool IsDeadlocked
+        /// <summary>Lấy xe ra; garage có cửa ở ô đó thì nhả xe kế tiếp ngay.</summary>
+        /// <exception cref="InvalidOperationException">Xe không có trên bãi hoặc đang bị chặn.</exception>
+        public TakeResult Take(Car car)
         {
-            get
+            if (GetCarAt(car.Cell) != car || !CanExit(car))
+                throw new InvalidOperationException($"{car} cannot leave.");
+
+            var path = FindPath(car);
+            _cars.Remove(car.Cell);
+
+            Garage source = null;
+            Car released = null;
+            foreach (var garage in _garages)
             {
-                if (IsEmpty) return false;
-                foreach (var car in _cars.Values)
-                    if (CheckExit(car).CanExit) return false;
-                return true;
+                if (garage.Door != car.Cell) continue;
+                released = TryRelease(garage);
+                if (released != null) source = garage;
             }
+
+            _distance = MeasureFromRoad();
+            return new TakeResult(path, source, released);
+        }
+
+        /// <summary>Từ xe, luôn bước sang ô gần đường hơn cho tới hàng y = 0.</summary>
+        private List<Cell> FindPath(Car car)
+        {
+            var path = new List<Cell>();
+            for (var cell = car.Cell; cell.Y > 0;)
+            {
+                var next = cell;
+                int best = int.MaxValue;
+                foreach (var step in Neighbors)
+                    if (_distance.TryGetValue(cell + step, out int d) && d < best)
+                    {
+                        best = d;
+                        next = cell + step;
+                    }
+                path.Add(next);
+                cell = next;
+            }
+            return path;
+        }
+
+        /// <summary>
+        /// Loang theo chiều rộng (BFS) từ đường vào, chỉ đi qua ô trống. Chạy một lần là biết mọi xe nào ra được
+        /// và lối ngắn nhất của từng xe, thay vì tìm đường riêng cho mỗi xe.
+        /// </summary>
+        private Dictionary<Cell, int> MeasureFromRoad()
+        {
+            var distance = new Dictionary<Cell, int>();
+            var queue = new Queue<Cell>();
+            for (int x = 0; x < Width; x++) Visit(new Cell(x, 0), 0);
+            while (queue.Count > 0)
+            {
+                var cell = queue.Dequeue();
+                foreach (var step in Neighbors) Visit(cell + step, distance[cell] + 1);
+            }
+            return distance;
+
+            void Visit(Cell cell, int d)
+            {
+                if (!IsFree(cell) || distance.ContainsKey(cell)) return;
+                distance.Add(cell, d);
+                queue.Enqueue(cell);
+            }
+        }
+
+        private bool IsFree(Cell cell)
+        {
+            if (cell.X < 0 || cell.X >= Width || cell.Y < 0 || cell.Y >= Height) return false;
+            if (_walls.Contains(cell) || _cars.ContainsKey(cell)) return false;
+            foreach (var garage in _garages)
+                if (garage.Cell == cell) return false;
+            return true;
+        }
+
+        private Car TryRelease(Garage garage)
+        {
+            if (garage.Count == 0 || _cars.ContainsKey(garage.Door)) return null;
+            var car = garage.Release();
+            _cars.Add(car.Cell, car);
+            return car;
         }
     }
 }

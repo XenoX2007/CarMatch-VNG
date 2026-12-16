@@ -6,142 +6,148 @@ using UnityEngine;
 namespace CarMatch.Game
 {
     /// <summary>
-    /// Vẽ một ván: nền, vật cản, xe và thanh chờ. Nhận TapResult từ GameSession rồi diễn lại,
+    /// Vẽ một ván: bãi, tường, garage, xe, đường và thanh chờ. Nhận TapResult từ GameSession rồi diễn lại,
     /// không tự tính luật. Mỗi lần vào màn hoặc chơi lại thì tạo một BoardView mới và huỷ cái cũ,
     /// nên không còn sót chuyển động nào của ván trước.
-    /// Toạ độ: tâm bãi ở gốc (0,0), mỗi ô 1 đơn vị, y = 0 là hàng dưới cùng.
+    /// Toạ độ: tâm bãi ở gốc (0,0), mỗi ô 1 đơn vị, y = 0 là hàng sát đường, đường nằm ở hàng y = -1.
     /// </summary>
     public sealed class BoardView : MonoBehaviour
     {
-        private const float BarGap = 0.5f;
+        private const float BarGap = 0.35f;
         private const float Margin = 0.5f;
 
         private static readonly Color LotColor = new Color32(44, 50, 68, 255);
         private static readonly Color CellColor = new Color32(58, 66, 88, 255);
-        private static readonly Color ObstacleColor = new Color32(132, 140, 160, 255);
-        private static readonly Color ObstacleMark = new Color32(78, 85, 104, 255);
+        private static readonly Color WallColor = new Color32(98, 108, 132, 255);
+        private static readonly Color WallTop = new Color32(124, 135, 160, 255);
+        private static readonly Color RoadColor = new Color32(34, 37, 48, 255);
+        private static readonly Color RoadLine = new Color32(214, 190, 110, 255);
 
         private readonly Dictionary<int, CarView> _cars = new Dictionary<int, CarView>();
+        private readonly Dictionary<Garage, GarageView> _garages = new Dictionary<Garage, GarageView>();
+        private GridBoard _board;
         private ShapeSprites _shapes;
-        private Material _material;
         private HoldingBarView _bar;
-        private int _width;
-        private int _height;
 
-        /// <summary>Vùng phải nhìn thấy: bãi, thanh chờ và lề.</summary>
+        /// <summary>Vùng phải nhìn thấy: bãi, đường, thanh chờ và lề.</summary>
         public Rect ContentRect { get; private set; }
 
         /// <summary>Thanh chờ còn chuyển động chưa xong (đợi xong mới hiện bảng thắng/thua).</summary>
         public bool IsBusy => _bar.IsBusy;
 
-        public static BoardView Create(GameSession session, ShapeSprites shapes, Material material)
+        public static BoardView Create(GameSession session, ShapeSprites shapes)
         {
             var view = new GameObject("Board").AddComponent<BoardView>();
-            view.Build(session, shapes, material);
+            view.Build(session, shapes);
             return view;
         }
 
-        private void Build(GameSession session, ShapeSprites shapes, Material material)
+        private void Build(GameSession session, ShapeSprites shapes)
         {
+            _board = session.Board;
             _shapes = shapes;
-            _material = material;
-            var board = session.Board;
-            _width = board.Width;
-            _height = board.Height;
 
-            Box("Lot", transform, Vector3.zero, _width + 0.3f, _height + 0.3f, LotColor, 0);
-            for (int x = 0; x < _width; x++)
-                for (int y = 0; y < _height; y++)
-                    Box("Cell", transform, CellToWorld(new Cell(x, y)), 0.94f, 0.94f, CellColor, 1);
+            shapes.AddBox(transform, "Lot", Vector2.zero, _board.Width + 0.3f, _board.Height + 0.3f, LotColor, 0);
+            for (int x = 0; x < _board.Width; x++)
+                for (int y = 0; y < _board.Height; y++)
+                    shapes.AddBox(transform, "Cell", CellToWorld(new Cell(x, y)), 0.94f, 0.94f, CellColor, 1);
 
-            foreach (var cell in board.Obstacles)
+            foreach (var cell in _board.Walls)
             {
-                // Khối bê tông có dấu X.
-                var position = CellToWorld(cell);
-                Box("Obstacle", transform, position, 0.86f, 0.86f, ObstacleColor, 2);
-                foreach (float angle in new[] { 45f, -45f })
-                {
-                    var mark = Box("Mark", transform, position, 1.6f, 0.4f, ObstacleMark, 3).transform;
-                    mark.localRotation = Quaternion.Euler(0f, 0f, angle);
-                    mark.localScale = Vector3.one * 0.4f;
-                }
+                shapes.AddBox(transform, "Wall", CellToWorld(cell), 1f, 1f, WallColor, 2);
+                shapes.AddBox(transform, "WallTop", CellToWorld(cell) + Vector3.up * 0.05f, 0.82f, 0.78f, WallTop, 3);
             }
 
-            foreach (var car in board.Cars)
+            foreach (var garage in _board.Garages)
             {
-                var view = new GameObject().AddComponent<CarView>();
+                var view = new GameObject("Garage").AddComponent<GarageView>();
                 view.transform.SetParent(transform, false);
-                view.Init(car, (CellToWorld(car.Origin) + CellToWorld(car.Head)) / 2f, shapes, material);
-                _cars.Add(car.Id, view);
+                view.transform.localPosition = CellToWorld(garage.Cell);
+                view.Init(shapes);
+                view.ShowCount(garage.Count);
+                _garages.Add(garage, view);
             }
 
-            BuildBar(session.Bar.Capacity);
+            foreach (var car in _board.Cars) AddCar(car);
+            RefreshCars(animate: false);
+            BuildRoadAndBar(session.Bar.Capacity);
         }
 
-        private void BuildBar(int capacity)
+        private void BuildRoadAndBar(int capacity)
         {
-            float centerY = -_height / 2f - BarGap - HoldingBarView.SlotHeight / 2f;
             float barWidth = capacity * HoldingBarView.SlotWidth;
+            float width = Mathf.Max(_board.Width, barWidth) + 0.3f;
+            float roadY = CellToWorld(new Cell(0, -1)).y - 0.15f;
+            _shapes.AddBox(transform, "Road", new Vector2(0f, roadY), width, 0.9f, RoadColor, 0);
+            for (float x = 0.5f - width / 2f; x < width / 2f - 0.3f; x += 0.8f)
+                _shapes.AddBox(transform, "Line", new Vector2(x, roadY), 0.4f, 0.06f, RoadLine, 1);
 
+            float centerY = roadY - 0.45f - BarGap - HoldingBarView.SlotHeight / 2f;
             _bar = new GameObject("HoldingBar").AddComponent<HoldingBarView>();
             _bar.transform.SetParent(transform, false);
             _bar.transform.localPosition = new Vector3(0f, centerY);
-            Box("Tray", _bar.transform, _bar.transform.position, barWidth + 0.2f, HoldingBarView.SlotHeight + 0.3f, LotColor, 0);
+            _shapes.AddBox(_bar.transform, "Tray", Vector2.zero, barWidth + 0.2f, HoldingBarView.SlotHeight + 0.2f, LotColor, 0);
             for (int i = 0; i < capacity; i++)
             {
-                var position = new Vector3((i - (capacity - 1) / 2f) * HoldingBarView.SlotWidth, centerY);
-                _bar.AddSlot(Box("Slot", _bar.transform, position, HoldingBarView.SlotWidth - 0.1f, HoldingBarView.SlotHeight, CellColor, 1));
+                var position = new Vector2((i - (capacity - 1) / 2f) * HoldingBarView.SlotWidth, 0f);
+                _bar.AddSlot(_shapes.AddBox(_bar.transform, "Slot", position, HoldingBarView.SlotWidth - 0.1f, HoldingBarView.SlotHeight, CellColor, 1));
             }
 
-            float halfWidth = Mathf.Max(_width, barWidth) / 2f + Margin;
             float bottom = centerY - HoldingBarView.SlotHeight / 2f - Margin;
-            ContentRect = Rect.MinMaxRect(-halfWidth, bottom, halfWidth, _height / 2f + Margin);
+            ContentRect = Rect.MinMaxRect(-width / 2f - Margin, bottom, width / 2f + Margin, _board.Height / 2f + Margin);
         }
 
-        /// <summary>Ô lưới tại một điểm; có thể nằm ngoài bãi (khi đó GridBoard.GetCarAt trả null).</summary>
+        /// <summary>Ô lưới tại một điểm; có thể nằm ngoài bãi (khi đó GameSession.Tap trả NoCar).</summary>
         public Cell WorldToCell(Vector3 world) =>
-            new Cell(Mathf.FloorToInt(world.x + _width / 2f), Mathf.FloorToInt(world.y + _height / 2f));
+            new Cell(Mathf.FloorToInt(world.x + _board.Width / 2f), Mathf.FloorToInt(world.y + _board.Height / 2f));
 
-        private Vector3 CellToWorld(Cell c) => new Vector3(c.X - (_width - 1) / 2f, c.Y - (_height - 1) / 2f);
+        private Vector3 CellToWorld(Cell c) => new Vector3(c.X - (_board.Width - 1) / 2f, c.Y - (_board.Height - 1) / 2f);
 
         /// <summary>Diễn lại một lần chạm.</summary>
         /// <param name="barCount">Số xe trên thanh chờ (của logic) sau lần chạm.</param>
         public void Play(TapResult result, int barCount)
         {
-            if (result.Outcome == TapOutcome.Exited)
-            {
-                var car = _cars[result.Car.Id];
-                var matched = result.IsMatch ? new CarView[result.Matched.Count] : Array.Empty<CarView>();
-                for (int i = 0; i < matched.Length; i++) matched[i] = _cars[result.Matched[i].Id];
+            if (result.Outcome == TapOutcome.Blocked) _cars[result.Car.Id].Shake();
+            if (result.Outcome != TapOutcome.Exited) return;
 
-                car.DriveOut(result.Path.Count);
-                _bar.Receive(car, result.InsertIndex, matched, barCount);
-            }
-            else if (result.Outcome == TapOutcome.Blocked)
+            // Lối của logic dừng ở hàng sát đường; thêm ô dưới nó là mặt đường.
+            var route = new List<Vector3>();
+            var last = result.Car.Cell;
+            foreach (var cell in result.Path)
             {
-                var blocker = result.BlockingCar != null ? _cars[result.BlockingCar.Id] : null;
-                var step = result.Car.Direction.ToOffset();
-                _cars[result.Car.Id].Bump(result.Path.Count, () =>
-                {
-                    // Trong lúc xe lao tới, xe chặn có thể đã được chạm và chạy đi, thậm chí đã ghép và bị huỷ.
-                    if (blocker != null && !blocker.IsAnimating && !blocker.IsParked)
-                        blocker.Shake(new Vector3(step.X, step.Y));
-                });
+                route.Add(CellToWorld(cell));
+                last = cell;
             }
+            route.Add(CellToWorld(new Cell(last.X, -1)));
+            var car = _cars[result.Car.Id];
+            car.DriveOut(route);
+
+            if (result.Released != null)
+            {
+                var garage = _garages[result.Garage];
+                garage.ShowCount(result.Garage.Count);
+                AddCar(result.Released).LeaveGarage(garage.transform.position);
+            }
+            RefreshCars(animate: true);
+
+            var matched = result.IsMatch ? new CarView[result.Matched.Count] : Array.Empty<CarView>();
+            for (int i = 0; i < matched.Length; i++) matched[i] = _cars[result.Matched[i].Id];
+            _bar.Receive(car, result.InsertIndex, matched, barCount);
         }
 
-        private SpriteRenderer Box(string partName, Transform parent, Vector3 position, float width, float height, Color color, int order)
+        private CarView AddCar(Car car)
         {
-            var part = new GameObject(partName).AddComponent<SpriteRenderer>();
-            part.transform.SetParent(parent, false);
-            part.transform.position = position;
-            part.sharedMaterial = _material;
-            part.sprite = _shapes.RoundedBox;
-            part.drawMode = SpriteDrawMode.Sliced;
-            part.size = new Vector2(width, height);
-            part.color = color;
-            part.sortingOrder = order;
-            return part;
+            var view = new GameObject().AddComponent<CarView>();
+            view.transform.SetParent(transform, false);
+            view.Init(car, CellToWorld(car.Cell), _shapes);
+            _cars.Add(car.Id, view);
+            return view;
+        }
+
+        /// <summary>Sau mỗi nước đi có thể có thêm xe ra được.</summary>
+        private void RefreshCars(bool animate)
+        {
+            foreach (var car in _board.Cars) _cars[car.Id].SetCanExit(_board.CanExit(car), animate);
         }
     }
 }

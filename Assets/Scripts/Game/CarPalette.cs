@@ -2,48 +2,30 @@ using UnityEngine;
 
 namespace CarMatch.Game
 {
+    public enum CarSymbol { Circle, Triangle, Square, Diamond, Star, Plus }
+
     /// <summary>
-    /// Đổi tên màu trong JSON thành màu hiển thị. Tên lạ vẫn chạy: thử "#rrggbb" và các tên màu HTML,
-    /// cuối cùng chọn một màu dự phòng theo tên, nên màn mới dùng màu mới không phải sửa code.
-    /// Hai tên lạ có thể rơi vào cùng màu dự phòng; muốn chắc chắn thì ghi thẳng "#rrggbb" trong JSON.
+    /// Đổi tên màu (xem CarColors) thành màu hiển thị và ký hiệu trên nóc xe.
+    /// Ký hiệu giúp người mù màu phân biệt xe; 5 màn chính chỉ dùng 6 màu đầu nên mỗi màu một ký hiệu riêng.
     /// </summary>
     public static class CarPalette
     {
-        // Cố ý khác tông với mọi màu có tên bên dưới, để không lẫn với xe không ghép được với nó.
-        private static readonly Color[] Fallbacks =
+        public static (Color color, CarSymbol symbol) Get(string name)
         {
-            new Color32(170, 222, 60, 255),  // vàng chanh
-            new Color32(26, 128, 122, 255),  // xanh mòng két đậm
-            new Color32(212, 60, 214, 255),  // hồng tím
-            new Color32(60, 66, 170, 255),   // xanh chàm
-            new Color32(134, 32, 58, 255)    // đỏ mận
-        };
-
-        public static Color Get(string name)
-        {
-            string key = name.Trim().ToLowerInvariant();
-            switch (key)
+            switch (name)
             {
-                case "red": return new Color32(232, 72, 85, 255);
-                case "blue": return new Color32(61, 130, 246, 255);
-                case "green": return new Color32(52, 188, 110, 255);
-                case "yellow": return new Color32(250, 204, 46, 255);
-                case "purple": return new Color32(158, 98, 235, 255);
-                case "orange": return new Color32(250, 134, 42, 255);
-                case "pink": return new Color32(255, 150, 200, 255);
-                case "cyan": return new Color32(64, 214, 230, 255);
-                case "brown": return new Color32(140, 92, 58, 255);
-                case "white": return new Color32(236, 240, 246, 255);
-                case "gray":
-                case "grey": return new Color32(150, 156, 168, 255);
-                case "black": return new Color32(84, 88, 100, 255); // sáng hơn đen thật để nổi trên nền tối
+                case "red": return (new Color32(226, 54, 70, 255), CarSymbol.Circle);
+                case "blue": return (new Color32(61, 130, 246, 255), CarSymbol.Triangle);
+                case "green": return (new Color32(90, 205, 120, 255), CarSymbol.Square);
+                case "yellow": return (new Color32(255, 224, 90, 255), CarSymbol.Diamond);
+                case "purple": return (new Color32(134, 70, 196, 255), CarSymbol.Star);
+                case "orange": return (new Color32(240, 120, 30, 255), CarSymbol.Plus);
+                case "pink": return (new Color32(255, 150, 200, 255), CarSymbol.Circle);
+                case "cyan": return (new Color32(64, 214, 230, 255), CarSymbol.Triangle);
+                case "brown": return (new Color32(140, 92, 58, 255), CarSymbol.Square);
+                case "white": return (new Color32(236, 240, 246, 255), CarSymbol.Diamond);
+                default: return (Color.gray, CarSymbol.Circle); // thêm màu vào CarColors thì thêm cả ở đây
             }
-            if (ColorUtility.TryParseHtmlString(key, out var parsed)) return parsed;
-
-            // string.GetHashCode có thể khác nhau giữa các nền tảng, nên tự cộng dồn cho ổn định.
-            uint hash = 17;
-            foreach (char c in key) hash = unchecked(hash * 31 + c);
-            return Fallbacks[hash % (uint)Fallbacks.Length];
         }
     }
 }

@@ -15,7 +15,10 @@ namespace CarMatch.Core
         None,
         /// <summary>Thanh chờ vẫn đầy sau khi đã xoá bộ ba.</summary>
         BarFull,
-        /// <summary>Còn xe nhưng không xe nào ra được (hoặc bãi trống mà thanh còn xe lẻ).</summary>
+        /// <summary>
+        /// Còn xe nhưng không xe nào ra được, hoặc bãi trống mà thanh còn xe lẻ.
+        /// Không xảy ra với màn đã qua LevelData.Validate(); giữ làm lưới an toàn.
+        /// </summary>
         NoMoves
     }
 
@@ -23,9 +26,9 @@ namespace CarMatch.Core
     {
         /// <summary>Ván đã kết thúc (Won/Lost): không làm gì.</summary>
         Ignored,
-        /// <summary>Id không phải xe đang có trên bãi: không làm gì.</summary>
-        InvalidCar,
-        /// <summary>Xe bị chặn: bãi và thanh không đổi, chỉ để phần hiển thị làm animation húc rồi lùi.</summary>
+        /// <summary>Ô này không có xe: không làm gì.</summary>
+        NoCar,
+        /// <summary>Xe bị chặn: bãi và thanh không đổi, phần hiển thị chỉ lắc nhẹ xe.</summary>
         Blocked,
         /// <summary>Xe đã ra khỏi bãi và vào thanh chờ.</summary>
         Exited
@@ -36,18 +39,15 @@ namespace CarMatch.Core
     {
         public TapOutcome Outcome { get; internal set; }
 
-        /// <summary>Xe được chạm (null nếu Ignored/InvalidCar).</summary>
+        /// <summary>Xe được chạm (null nếu Ignored/NoCar).</summary>
         public Car Car { get; internal set; }
 
-        /// <summary>Các ô trống xe chạy qua: tới mép lưới nếu Exited, tới ngay trước vật chặn nếu Blocked.</summary>
-        public IReadOnlyList<Cell> Path { get; internal set; } = Array.Empty<Cell>();
-
-        // --- Chỉ có nghĩa khi Blocked ---
-        public Car BlockingCar { get; internal set; }
-        public bool BlockedByObstacle { get; internal set; }
-        public Cell BlockedAt { get; internal set; }
-
         // --- Chỉ có nghĩa khi Exited ---
+        /// <summary>Các ô trống xe chạy qua tới hàng sát đường (xem TakeResult.Path).</summary>
+        public IReadOnlyList<Cell> Path { get; internal set; } = Array.Empty<Cell>();
+        /// <summary>Garage vừa nhả xe vào chỗ xe này bỏ trống, và xe đó; null nếu không có.</summary>
+        public Garage Garage { get; internal set; }
+        public Car Released { get; internal set; }
         /// <summary>Vị trí xe được chèn vào thanh chờ (trước khi xoá bộ ba). -1 nếu không Exited.</summary>
         public int InsertIndex { get; internal set; } = -1;
         /// <summary>3 xe vừa ghép và xoá; rỗng nếu không ghép.</summary>
@@ -67,8 +67,8 @@ namespace CarMatch.Core
     /// <summary>
     /// Một ván chơi: giữ bãi xe, thanh chờ và trạng thái thắng/thua. C# thuần, không dùng Unity,
     /// để test được bằng NUnit và chạy giống hệt solver. Luật khớp Tools/level_solver.py:
-    /// xe ra được khi đường tới mép trống; sau khi thêm xe và xoá bộ ba, thanh còn >= barSize xe là thua;
-    /// còn xe mà không xe nào ra được là thua; bãi trống và thanh trống là thắng.
+    /// xe ra được khi có lối trống tới đường; sau khi thêm xe và xoá bộ ba, thanh còn >= barSize xe là thua;
+    /// bãi, garage và thanh đều trống là thắng.
     /// </summary>
     public sealed class GameSession
     {
@@ -84,7 +84,7 @@ namespace CarMatch.Core
         /// <summary>
         /// Không tự gọi LevelData.Validate(): dữ liệu đã được kiểm ở LevelIndexGenerator và LevelLoader.
         /// Nếu tạo từ dữ liệu chưa kiểm mà có màu không chia hết cho 3, bãi trống nhưng thanh còn xe lẻ
-        /// sẽ là Lost/NoMoves (solver thì coi bãi trống là thắng).
+        /// sẽ là Lost/NoMoves.
         /// </summary>
         /// <exception cref="FormatException">Dữ liệu màn sai (xem LevelData.CreateBoard).</exception>
         /// <exception cref="ArgumentOutOfRangeException">barSize nhỏ hơn 3.</exception>
@@ -106,36 +106,35 @@ namespace CarMatch.Core
             EvaluateEnd();
         }
 
-        public TapResult Tap(int carId)
+        /// <param name="cell">Ô người chơi chạm vào.</param>
+        public TapResult Tap(Cell cell)
         {
             var result = new TapResult { State = State, LoseReason = LoseReason };
 
-            // 1. Ván đã kết thúc: bỏ qua.
+            // 1. Ván đã kết thúc hoặc chạm vào chỗ không có xe: bỏ qua.
             if (State != GameState.Playing)
             {
                 result.Outcome = TapOutcome.Ignored;
                 return result;
             }
-
-            var car = Board.GetCar(carId);
+            var car = Board.GetCarAt(cell);
             if (car == null)
             {
-                result.Outcome = TapOutcome.InvalidCar;
+                result.Outcome = TapOutcome.NoCar;
                 return result;
             }
             result.Car = car;
 
-            // 2. Kiểm tra đường ra; bị chặn thì trả dữ liệu cho animation, không đổi gì.
-            var exit = Board.TryRemove(car, out bool removed);
-            result.Path = exit.Path;
-            if (!removed)
+            // 2. Xe bị chặn: không đổi gì.
+            if (!Board.CanExit(car))
             {
                 result.Outcome = TapOutcome.Blocked;
-                result.BlockingCar = exit.BlockingCar;
-                result.BlockedByObstacle = exit.BlockedByObstacle;
-                result.BlockedAt = exit.BlockedAt;
                 return result;
             }
+            var take = Board.Take(car);
+            result.Path = take.Path;
+            result.Garage = take.Garage;
+            result.Released = take.Released;
 
             // 3. Xe đã ra: thêm vào thanh chờ (HoldingBar tự ghép 3).
             //    Không thể đầy ở đây: nếu thanh đầy thì lần chạm trước đã làm ván thua.
@@ -166,9 +165,8 @@ namespace CarMatch.Core
                 State = GameState.Lost;
                 LoseReason = LoseReason.BarFull;
             }
-            // Kẹt: không xe nào ra được nên thanh chờ không bao giờ nhận thêm xe, không thể ghép thêm.
-            // Bãi trống mà thanh còn xe lẻ (màu không chia hết cho 3) cũng là hết nước đi.
-            else if (Board.IsEmpty || Board.IsDeadlocked)
+            // Lưới an toàn cho dữ liệu chưa kiểm: không xe nào ra được, hoặc bãi trống mà thanh còn xe lẻ.
+            else if (Board.GetMovableCars().Count == 0)
             {
                 State = GameState.Lost;
                 LoseReason = LoseReason.NoMoves;

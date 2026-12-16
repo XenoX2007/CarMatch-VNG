@@ -1,25 +1,14 @@
 {
   "id": 4,
-  "name": "Long Chains",
-  "width": 7,
-  "height": 7,
-  "barSize": 6,
-  "cars": [
-    {"x": 4, "y": 3, "length": 2, "dir": "up", "color": "purple"},
-    {"x": 6, "y": 1, "length": 2, "dir": "up", "color": "purple"},
-    {"x": 3, "y": 4, "length": 2, "dir": "down", "color": "yellow"},
-    {"x": 5, "y": 1, "length": 2, "dir": "up", "color": "red"},
-    {"x": 1, "y": 1, "length": 2, "dir": "down", "color": "blue"},
-    {"x": 4, "y": 0, "length": 2, "dir": "left", "color": "purple"},
-    {"x": 1, "y": 6, "length": 2, "dir": "left", "color": "green"},
-    {"x": 0, "y": 2, "length": 2, "dir": "right", "color": "red"},
-    {"x": 2, "y": 2, "length": 2, "dir": "down", "color": "green"},
-    {"x": 2, "y": 5, "length": 2, "dir": "up", "color": "red"},
-    {"x": 5, "y": 3, "length": 2, "dir": "right", "color": "blue"},
-    {"x": 6, "y": 4, "length": 2, "dir": "up", "color": "green"},
-    {"x": 0, "y": 4, "length": 2, "dir": "right", "color": "yellow"},
-    {"x": 3, "y": 2, "length": 2, "dir": "right", "color": "yellow"},
-    {"x": 1, "y": 5, "length": 2, "dir": "left", "color": "blue"}
+  "name": "Hidden Cars",
+  "barSize": 7,
+  "hint": "A garage sends out its next car when the space in front is free.",
+  "rows": [
+    "PGB#BYO",
+    "P1B#B#P",
+    "OGRGGBO",
+    "#R#Y#R#",
+    "#R###R#"
   ],
-  "obstacles": [{"x": 0, "y": 3}, {"x": 3, "y": 6}, {"x": 6, "y": 0}]
+  "garages": ["RBYGG"]
 }
