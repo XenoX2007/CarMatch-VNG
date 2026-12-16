@@ -4,10 +4,11 @@ File: `Assets/Editor/LevelIndexGenerator.cs` (chỉ chạy trong Unity Editor, k
 Commit: `7bf0ee6` (viết lần đầu), `359ba0c` (build dừng khi có cảnh báo), `ef78689` (cảnh báo mọi file .json sai tên).
 Thay đổi sau đó (commit `8d18721`): gọi `LevelData.Validate()` cho từng file, và thay ký tự BOM viết thẳng trong code bằng `'\uFEFF'`.
 Commit `a11a684`: đổi mọi thông báo của script sang tiếng Anh, không đổi cách hoạt động.
+Khi đổi sang luật lưới + garage (`33ec072`), script không phải sửa: nó chỉ gọi `Validate()`, còn luật nằm trong `LevelData`.
 
 ## 1. Mục đích
 
-`LevelLoader` (file 02) cần `index.json` để biết có những màn nào, vì bản WebGL không liệt kê được thư mục. Nếu phải sửa `index.json` bằng tay,
+`LevelLoader` ([file 02](02_level_loader.md)) cần `index.json` để biết có những màn nào, vì bản WebGL không liệt kê được thư mục. Nếu phải sửa `index.json` bằng tay,
 rất dễ quên: thêm `level_06.json` mà quên ghi vào index thì màn 6 không bao giờ xuất hiện, và không ai báo lỗi.
 Script này tự quét thư mục `StreamingAssets/Levels`, đọc `id` trong từng file `level_*.json`, sắp theo `id` rồi ghi lại `index.json`.
 Nhờ vậy "thêm màn mới = thả file JSON vào thư mục", đúng yêu cầu của đề.
@@ -38,7 +39,7 @@ Bên trong `Generate()`:
    `FromJson<IdOnly>` để lấy `id`, và `FromJson<LevelData>` để có cả màn.
    - JSON hỏng → **cảnh báo**, bỏ file.
    - Không có `id` → **cảnh báo**, bỏ file.
-   - `level.Validate()` có lỗi (xe chồng nhau, hướng "upp", có xe không bao giờ ra được, màu không chia hết cho 3...) → **cảnh báo**
+   - `level.Validate()` có lỗi (chữ lạ trong `rows`, garage sai chỗ, xe không có đường ra, màu không chia hết cho 3...) → **cảnh báo**
      `Skipped <file>: invalid level data (...)`, bỏ file.
 3. Nhóm theo `id`; nhóm nào có hơn 1 file → **lỗi** `Duplicate id ...`.
 4. `WarnAboutMisnamedFiles`: mỗi file `.json` không bắt đầu bằng `level_` (và không phải `index.json`) → **cảnh báo** `... Rename the file.`
@@ -66,10 +67,8 @@ Phân biệt **lỗi** và **cảnh báo**:
 - **Gọi `LevelData.Validate()`**: chính là phép kiểm tra `LevelLoader` dùng lúc chạy (file 02). Màn nào lúc chạy chắc chắn bị bỏ
   thì loại luôn khỏi index ngay trong Editor, và khi build thì cảnh báo này làm build dừng. Một hàm kiểm tra dùng cho cả hai nơi,
   nên Editor và game không bao giờ "hiểu" dữ liệu khác nhau. Script Editor dùng được `LevelData` vì `CarMatch.Core` là `autoReferenced`.
-  `Validate()` bắt được (chi tiết ở mục 3 của file 02): màn không có xe; `barSize < 3`; hướng xe sai, xe ra ngoài lưới, chồng nhau hoặc đè vật cản;
-  **xe kẹt vĩnh viễn** nhờ bước bóc lớp (commit `4f05e01`), với thông báo
-  `Level {id}: N car(s) can never exit (blocked by an obstacle or in a blocking cycle): Car#...`; và màu có số xe không chia hết cho 3.
-  Ví dụ một file có hai xe nhìn thẳng vào nhau sẽ cho cảnh báo `Skipped <file>: invalid level data (Level {id}: 2 car(s) can never exit ...)`.
+  `Validate()` bắt được gì: xem mục 3 của file 02. Ví dụ file có ba xe bị hàng tường vây cho cảnh báo
+  `Skipped <file>: invalid level data (Level {id}: 3 car(s) can never reach the road, for example Car#...).`
   Lưu ý: kiểm tra này không xem màn có **thắng được với số ô thanh chờ đã cho** không; việc đó vẫn do `Tools/level_solver.py` làm.
 - **Sắp theo `id`, không theo tên file**: tên file chỉ để dễ tìm; thứ tự chơi do `id` quyết định. Ví dụ AI_LOG ghi lại đã thử
   file tên `level_000.json` có `id: 99` → xếp cuối. Muốn chèn một màn giữa màn 2 và 3 thì đổi `id` là xong.
@@ -97,8 +96,8 @@ Thư mục `Assets/StreamingAssets/Levels` hiện có: `index.json`, `level_01.j
 
 1. `ExitingEditMode` → `Generate()`.
 2. `Directory.GetFiles(dir, "level_*.json")` trả 5 file. Với `level_01.json`: đọc chữ, `FromJson<IdOnly>` chỉ lấy `"id": 1`
-   (bỏ qua `name`, `width`, `cars`...). Sau đó `FromJson<LevelData>` + `Validate()`: 6 xe nằm trong lưới 5x5, không chồng nhau,
-   red 3 xe và blue 3 xe, nên không có lỗi (chi tiết từng bước kiểm tra ở mục 4 của file 02). Bốn file còn lại cho `id` 2, 3, 4, 5 và cũng hợp lệ.
+   (bỏ qua `name`, `rows`...). Sau đó `FromJson<LevelData>` + `Validate()`: 4 hàng dài 3 ô, 12 xe đều ra được,
+   red 6 xe và blue 6 xe, nên không có lỗi (chi tiết từng bước kiểm tra ở mục 4 của file 02). Bốn file còn lại cho `id` 2, 3, 4, 5 và cũng hợp lệ.
    Các file `.meta` không khớp mẫu (đuôi là `.meta`), và còn có dòng `EndsWith(".json")` chặn thêm cho chắc.
 3. Không có `id` trùng.
 4. `WarnAboutMisnamedFiles` quét `*.json`: `index.json` bị bỏ qua, 5 file kia bắt đầu bằng `level_` → không có cảnh báo.
@@ -110,8 +109,8 @@ Thử các tình huống (trên bản sao):
 - Chép `level_01.json` thành `level_01_copy.json` (vẫn `"id": 1`) → lỗi `Duplicate id 1: level_01.json, level_01_copy.json.`
   (thứ tự tên trong câu phụ thuộc thứ tự hệ điều hành trả về), Play bị huỷ, index không đổi.
 - Chép thành `bonus.json` → cảnh báo `bonus.json is not named like level_*.json, so it is not in the index. Rename the file.`. Play vẫn chạy (5 màn), nhưng bấm Build sẽ dừng.
-- Tạo `level_07.json` có một xe `"dir": "upp"` → cảnh báo `Skipped level_07.json: invalid level data (Level 7: Invalid car direction: 'upp'. Use up/down/left/right.)`,
-  index vẫn 5 màn, Play vẫn chạy, Build dừng. (Đã thử đúng tình huống này khi làm bản sửa `8d18721`: màn bị loại, index vẫn 5 màn.)
+- Tạo `level_07.json` có `"rows": ["RRX"]` → cảnh báo `Skipped level_07.json: invalid level data (Level 7: unknown letter 'X' in row 1.).`,
+  index vẫn 5 màn, Play vẫn chạy, Build dừng.
 - Xoá dòng `"id": 1` trong `level_01.json` → cảnh báo `Skipped level_01.json: missing "id" field.`, index chỉ còn 4 màn; Build dừng.
 
 ## 5. Lỗi thường gặp và cách code đã chặn
@@ -124,13 +123,13 @@ Thử các tình huống (trên bản sao):
 | File sai tên (`bonus.json`) bị bỏ im lặng | `WarnAboutMisnamedFiles` cảnh báo mọi lần chạy, build dừng (`359ba0c`, mở rộng ở `ef78689`) |
 | File lưu có BOM → `JsonUtility` không đọc được | `TrimStart` BOM khi đọc; khi ghi dùng `UTF8Encoding(false)` |
 | Mỗi lần bấm Play git báo `index.json` đổi (do `\r\n` và `\n`) | `WriteIfChanged` chuẩn hoá xuống dòng trước khi so |
-| Màn đúng cú pháp nhưng dữ liệu sai (xe chồng nhau, `dir: "upp"`, màu có 4 xe, xe kẹt vĩnh viễn) vẫn vào index và build vẫn qua | Gọi `LevelData.Validate()` cho từng file: màn sai bị loại khỏi index kèm cảnh báo, build dừng (lỗi review tìm ra, đã sửa) |
+| Màn đúng cú pháp nhưng dữ liệu sai (chữ lạ, màu có 4 xe, xe bị tường vây) vẫn vào index và build vẫn qua | Gọi `LevelData.Validate()` cho từng file: màn sai bị loại khỏi index kèm cảnh báo, build dừng (lỗi review tìm ra, đã sửa) |
 | "id: 0" bị hiểu nhầm là thiếu id | Giá trị mặc định là `int.MinValue` |
 | Đăng ký sự kiện hai lần sau khi biên dịch lại | `-=` trước `+=` |
 | Code Editor lọt vào bản build | Đặt trong thư mục `Assets/Editor` |
 
 **Lỗi tìm ra rồi đã sửa (kể được khi phỏng vấn):** bản đầu chỉ đọc `id`, nên một file JSON đúng cú pháp, có `id` nhưng dữ liệu sai
-(xe chồng nhau, hướng "upp", màu có 4 xe) vẫn vào index, build vẫn qua, và chỉ lúc chạy `LevelLoader` mới bỏ màn đó. Bản build nộp đi có thể thiếu màn
+(ví dụ màu có 4 xe) vẫn vào index, build vẫn qua, và chỉ lúc chạy `LevelLoader` mới bỏ màn đó. Bản build nộp đi có thể thiếu màn
 mà không ai biết. Cách sửa: gọi luôn `LevelData.Validate()` trong `Generate()`. Bài học: kiểm tra dữ liệu càng sớm càng tốt, và dùng chung một hàm kiểm tra.
 
 **Có chủ ý giữ nguyên:** lúc Play, các cảnh báo (kể cả file sai tên) không huỷ Play, để một file lỗi không chặn việc thử các màn khác.
@@ -156,7 +155,6 @@ Vì vậy sau khi thêm màn, luôn nhìn Console xem có dòng vàng `[LevelInd
    và dễ xung đột khi làm nhiều máy.
 
 5. **Bạn đã tìm ra và sửa lỗi nào trong phần này?**
-   Gợi ý: kể lỗi "màn dữ liệu sai vẫn lọt vào build". Bản đầu chỉ đọc `id`, nên file có `dir: "upp"` vẫn vào index và build vẫn qua; chỉ khi chạy game mới bị bỏ.
-   Sửa: trong `Generate()` đọc thêm `JsonUtility.FromJson<LevelData>` và gọi `Validate()`, có lỗi thì thêm vào `Warnings` với câu
-   `Skipped <file>: invalid level data (...)`; khi build, `OnPreprocessBuild` thấy cảnh báo nên dừng. Đã thử với `level_07.json` có `dir: "upp"`: màn bị loại, index vẫn 5 màn.
-   Nếu được hỏi bước tiếp: chạy solver C# ở đây để chặn cả màn không giải được (điểm cộng của đề).
+   Gợi ý: kể lỗi "màn dữ liệu sai vẫn lọt vào build". Bản đầu chỉ đọc `id`, nên file có màu 4 xe vẫn vào index và build vẫn qua; chỉ khi chạy game mới bị bỏ.
+   Sửa: trong `Generate()` đọc thêm `JsonUtility.FromJson<LevelData>` và gọi `Validate()`, có lỗi thì thêm vào `Warnings`; khi build, `OnPreprocessBuild` thấy cảnh báo nên dừng.
+   Nếu được hỏi bước tiếp: chạy solver ở đây để chặn cả màn không giải được. Hiện solver là Python, chạy tay lúc thiết kế ([file 07](07_solver_va_thiet_ke_man.md)).

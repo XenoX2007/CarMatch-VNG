@@ -1,188 +1,155 @@
-# 02. Nạp màn chơi (LevelData, LevelLoader, index.json)
+# 02. Dữ liệu màn, Validate và nạp màn
 
-File: `Assets/Scripts/Core/LevelData.cs`, `Assets/Scripts/Game/LevelLoader.cs`, `Assets/StreamingAssets/Levels/index.json`.
-Commit: `6d8df65` (viết lần đầu), `493c3e6` (sửa sau review), `359ba0c` (chỉ sửa comment: index.json là file sinh tự động), `8d18721` (thay ký tự BOM viết thẳng trong `TrimStart` bằng `'\uFEFF'`). `4f05e01` thêm bước bóc lớp vào `LevelData.Validate()`. `a11a684` đổi mọi thông báo và tên màn sang tiếng Anh. `7df3e0a` thêm trường `hint` và `NormalizeColor`.
+File: `Assets/Scripts/Core/LevelData.cs`, `Assets/Scripts/Game/LevelLoader.cs`, `Assets/StreamingAssets/Levels/*.json`.
+Định dạng màn và `Validate()` hiện tại vào repo ở `33ec072`. `LevelLoader` không đổi trong lần đó; các lần sửa trước đó là `493c3e6`, `359ba0c`, `8d18721` (sau review) và `a11a684` (đổi thông báo sang tiếng Anh).
 
 ## 1. Mục đích
 
-Đề bài yêu cầu dữ liệu màn tách khỏi code: thêm màn 6 mà không sửa code. Vì vậy mỗi màn là một file JSON trong
-`StreamingAssets/Levels`. Phần này đọc các file đó lúc game chạy, kiểm tra dữ liệu có hợp lệ không, và biến chúng thành
-`LevelData` để tạo `GridBoard` + `HoldingBar` (file 01). File nào hỏng thì bỏ qua và báo lỗi, các màn khác vẫn chơi được.
-Nó dùng `UnityWebRequest` vì trên bản WebGL, StreamingAssets là một địa chỉ web, không phải thư mục để đọc bằng `File`.
+Đề yêu cầu dữ liệu màn tách khỏi code. Mỗi màn là một file JSON, vẽ bãi xe bằng chữ. Phần này tải các file lúc game chạy, kiểm tra,
+rồi dựng `GridBoard` và `HoldingBar` ([file 01](01_logic_core.md)). File hỏng thì bỏ qua và báo lỗi, các màn khác vẫn chơi được.
 
 ## 2. Luồng chạy
 
-Lúc game khởi động, `GameController.Start()` (file 06) gọi `await LevelLoader.LoadAllAsync(destroyCancellationToken)`. Scene kiểm tra `Boot` (file 05) cũng gọi đúng hàm này.
-
 ```mermaid
 sequenceDiagram
-    participant G as GameController
+    participant G as GameController (hoặc BootScreen)
     participant L as LevelLoader
     participant W as UnityWebRequest
     participant D as LevelData
-    G->>L: LoadAllAsync(ct)
-    L->>L: GetUrl("index.json")
-    L->>W: GetTextAsync -> AwaitRequest
-    W-->>L: chữ trong index.json
-    L->>L: JsonUtility.FromJson<LevelIndex>
-    loop mỗi tên file trong "levels"
-        L->>W: UnityWebRequest.Get(url).SendWebRequest() (gửi hết cùng lúc)
-    end
-    loop lần lượt theo thứ tự index
-        L->>W: AwaitRequest(req, op, ct)
-        W-->>L: chữ trong level_XX.json
-        L->>L: Parse(file, text)
-        L->>D: JsonUtility.FromJson<LevelData>, rồi Validate()
-        D->>D: CreateBoard() thử dựng bãi + đếm xe mỗi màu
-        alt hợp lệ
-            L->>L: result.Levels.Add(level)
-        else lỗi
-            L->>L: Fail(): result.Errors.Add + Debug.LogError
+    G->>L: await LoadAllAsync(ct)
+    L->>W: tải index.json
+    L->>W: gửi request cho MỌI file màn cùng lúc
+    loop chờ lần lượt theo thứ tự index
+        W-->>L: chữ JSON
+        L->>D: Parse: FromJson, rồi Validate()
+        alt không có lỗi
+            L->>L: Levels.Add(level)
+        else có lỗi
+            L->>L: Fail(): Errors.Add + Debug.LogError
         end
     end
     L->>W: finally: Dispose mọi request
     L-->>G: LevelLoadResult (Levels, Errors)
-    G->>D: new GameSession(levels[i]) khi vào màn i, trong đó gọi CreateBoard() và CreateHoldingBar()
+    G->>D: new GameSession(level) → CreateBoard(), CreateHoldingBar()
 ```
-
-Các bước bằng lời:
-1. Đọc `index.json` để biết có những file màn nào, theo thứ tự nào.
-2. Gửi request cho **mọi** file cùng lúc (nhanh hơn trên web: các file tải song song).
-3. Chờ từng request **theo thứ tự trong index**, nên danh sách màn trả về luôn đúng thứ tự chơi dù file nào tải xong trước.
-4. Mỗi file: đọc JSON → `Validate()` → hợp lệ thì thêm vào `Levels`, không thì ghi vào `Errors`.
-5. Cuối cùng giải phóng mọi request (khối `finally`), kể cả khi bị huỷ giữa chừng.
 
 ## 3. Nguyên lý
 
-### `LevelData`, `CarData`, `CellData`, `LevelIndex` (trong Core)
-- Là "khuôn" khớp 1-1 với JSON. Trường `public` và `[Serializable]` vì `JsonUtility` của Unity chỉ đọc kiểu đó.
-- Đặt trong Core (không phụ thuộc Unity) vì `[Serializable]` là của `System`, nên vẫn kiểm thử được bằng dotnet.
-- Giá trị mặc định: `barSize = 7`, `length = 2`, mảng rỗng thay vì null. Đã thử trong Editor: JSON thiếu `barSize` thì ra 7,
-  một phần tử trong mảng `cars` thiếu `length` thì xe đó vẫn dài 2. Nghĩa là giá trị gán sẵn khi khai báo trường vẫn có tác dụng
-  với `JsonUtility`, kể cả cho phần tử trong mảng. Nhờ vậy file màn có thể bỏ `"length": 2` cho gọn.
-- **`hint`** (không bắt buộc, mặc định chuỗi rỗng): câu hướng dẫn hiện dưới tên màn. Hiện chỉ `level_01.json` có. Để trong JSON thì viết hướng dẫn cho màn mới không phải sửa code.
-- **`NormalizeColor`**: bỏ khoảng trắng hai đầu và đổi sang chữ thường, nên `"Red"`, `" red"`, `"red"` là một màu. Nếu không, ba xe nhìn giống hệt nhau
-  (bảng màu hiển thị cũng bỏ qua hoa thường) mà không ghép được. Dùng ở cả `CreateBoard()` (để ghép đúng) và `Validate()` (để đếm đúng);
-  `Tools/level_solver.py` cũng làm `.strip().lower()`. Lỗi này do review tìm ra, sửa ở `7df3e0a`, có test `ColorNames_IgnoreCaseAndSpaces`.
-- **`CreateBoard()`**: đổi `CarData` thành `Car` (Id = vị trí trong mảng), đổi `dir` bằng `DirectionExtensions.Parse`, màu qua `NormalizeColor`, rồi `new GridBoard(...)`.
-  Mọi lỗi (`ArgumentException` từ `Car`/`GridBoard`, `FormatException` từ `Parse` hoặc xe null) được bọc lại thành **một loại**
-  `FormatException` có tiền tố `"Level {id}: ..."`. Trước review, lỗi hướng xe sai (`FormatException`) không được bọc nên thiếu số màn,
-  và chỗ gọi phải bắt hai loại lỗi.
-- Mỗi lần chơi lại gọi lại `CreateBoard()` để có bãi mới tinh; `LevelData` không bị thay đổi khi chơi.
-- **`Validate()`**: trả về **danh sách** lỗi thay vì ném lỗi đầu tiên, để người làm màn thấy hết lỗi một lần. Kiểm tra 5 điều, theo thứ tự:
-  1. Có ít nhất một xe (`The level has no cars.`).
-  2. `barSize >= 3` (`barSize = 2, must be >= 3.`).
-  3. Dựng thử bãi bằng `CreateBoard()`: bắt mọi lỗi hướng xe, xe ra ngoài lưới, xe chồng nhau hoặc đè vật cản, kích thước lưới sai.
-  4. **Bóc lớp** (thêm ở commit `4f05e01`, chỉ chạy khi bước 3 dựng được bãi): lặp lại "gỡ mọi xe đang ra được" tới khi không gỡ được nữa, bỏ qua thanh chờ.
-     Còn sót xe thì báo `Level {id}: N car(s) can never exit (blocked by an obstacle or in a blocking cycle): Car#...; Car#....`
-     Ví dụ: xe có vật cản trên đường ra, hoặc hai xe nhìn thẳng vào nhau. Cách làm giống `layers()` của solver; chi tiết ở file 04.
-  5. **Mỗi màu có số xe chia hết cho 3**, đếm theo tên màu đã chuẩn hoá (nếu không, sẽ luôn còn xe thừa trên thanh chờ và màn không bao giờ thắng được).
+### Định dạng màn
 
-  Không kiểm tra "thắng được với số ô thanh chờ đã cho hay không": đó là bài toán tìm kiếm trên mọi thứ tự chạm, tốn thời gian,
-  để `Tools/level_solver.py` làm lúc thiết kế màn. Bóc lớp chỉ bảo đảm không có xe kẹt vĩnh viễn.
+```json
+{
+  "id": 6,
+  "name": "One Gate",
+  "barSize": 7,
+  "hint": "Plan ahead.",
+  "rows": ["RGB#Y", "Y1GBR", "BGRYG", "#R#B#"],
+  "garages": ["GRBGBR"]
+}
+```
+- `rows`: nhìn sao viết vậy, hàng đầu ở trên, **hàng cuối sát đường**, mọi hàng dài bằng nhau.
+- Xe: `R` red, `B` blue, `G` green, `Y` yellow, `P` purple, `O` orange, `K` pink, `C` cyan, `N` brown, `W` white. `#` tường, `.` trống, `1`–`9` garage.
+- `garages`: chuỗi thứ nhất là xe trong garage `1`, chữ đầu ra trước. Không có garage thì bỏ trường này.
+- `barSize` mặc định 7; `hint` không bắt buộc. Bỏ trường nào thì `JsonUtility` giữ giá trị gán sẵn khi khai báo.
+- Viết thường và chèn dấu cách được (`"r b # g"`), vì `Clean` bỏ dấu cách và đổi sang chữ hoa.
 
-### `LevelLoader` (trong Game, được dùng API Unity)
-- **`GetUrl(file)`**: ghép `Application.streamingAssetsPath + "/Levels/" + file`. Trên WebGL/Android đường dẫn đã là URL (`http://`, `jar:file://`)
-  thì giữ nguyên; trên Editor/Windows là đường dẫn thường thì đổi thành `file:///...` bằng `new Uri(path).AbsoluteUri` để `UnityWebRequest` hiểu.
-- **Vì sao cần `index.json`**: trên web không thể "liệt kê thư mục", trình duyệt chỉ tải được file khi biết tên. Nên phải có một file danh sách.
-  File này do `LevelIndexGenerator` sinh tự động (file 03), không sửa tay.
-- **`LoadAllAsync`**: dùng `Awaitable` (kiểu async của Unity 6) thay cho coroutine, để viết tuần tự dễ đọc, trả giá trị trực tiếp và bắt lỗi bằng `try/catch`.
-  - Lỗi đọc `index.json` hoặc index rỗng: ghi lỗi, trả kết quả rỗng (`HasLevels = false`) để `GameController` hiện "No playable levels.".
-  - Lỗi từng file: chỉ bỏ file đó.
-  - `OperationCanceledException` luôn được ném tiếp (không bị nuốt) để người gọi biết là bị huỷ chứ không phải lỗi dữ liệu.
-  - Tạo request nằm **trong** `try`, và mỗi request có `try/catch` riêng: nếu một tên file lạ làm `GetUrl` hoặc `SendWebRequest` ném lỗi,
-    request đó được `Dispose` ngay, các request đã tạo vẫn được `Dispose` trong `finally`. Trước review, vòng tạo request nằm ngoài `try`
-    nên một tên file lạ làm rò các request đã gửi.
-- **`AwaitRequest`**: `ct.Register(req.Abort, useSynchronizationContext: true)`. Nếu token bị huỷ (ví dụ `CancelAfter` hết giờ, chạy trên thread pool),
-  `Abort` được đưa về main thread mới chạy, vì API Unity chỉ được gọi trên main thread. Trước review thiếu tham số này.
-  Sau đó: huỷ thì ném `OperationCanceledException`, request thất bại thì ném lỗi kèm URL, thành công thì trả chữ đã bỏ ký tự BOM
-  (file lưu "UTF-8 with BOM" từ Notepad sẽ có ký tự này ở đầu, `JsonUtility` không đọc được).
-- **`Parse`**: `JsonUtility.FromJson` ném `ArgumentException` khi JSON sai cú pháp → bọc thành `FormatException("Invalid JSON: ...")`.
-  Sau đó gọi `Validate()`, nối mọi lỗi bằng `" | "`. Thiếu `name` thì tự đặt `"Level {id}"`.
-- `LoadLevelAsync(file)`: nạp một file lẻ (dùng khi test một màn), ném lỗi thay vì bỏ qua.
+Lựa chọn bị loại: danh sách xe có toạ độ (`{"x":0,"y":1,...}`) như bản cũ. Khó hình dung, dễ đặt hai xe chồng nhau. Với lưới chữ, mỗi ô chỉ có một ký tự nên **không thể** chồng.
 
-Lựa chọn bị loại:
-- `File.ReadAllText` / `Directory.GetFiles` lúc chạy: không chạy trên WebGL.
-- `Resources.Load<TextAsset>` hoặc ScriptableObject: chạy được trên WebGL, nhưng dữ liệu bị đóng gói vào build; muốn sửa màn phải build lại
-  và khó chạy solver Python trên cùng file. JSON trong StreamingAssets là file thường, solver đọc thẳng được.
-- Thư viện JSON khác (Newtonsoft): mạnh hơn nhưng thêm package; định dạng màn đơn giản nên `JsonUtility` đủ dùng.
-- Tải tuần tự từng file: đơn giản hơn nhưng chậm trên web (mỗi file một vòng chờ mạng).
+### `CreateBoard()`
+Đọc từng chữ. Hàng `r` trong JSON thành `y = height - 1 - r`, vì JSON đi từ trên xuống còn y tính từ đường lên.
+`Id` đánh số xe trên bãi trước (theo thứ tự đọc), rồi tới xe từng garage. Dữ liệu sai thì ném `FormatException` có tiền tố `Level {id}:`.
+Mỗi lần chơi gọi lại hàm này để có bãi mới; `LevelData` không bị thay đổi.
+
+Các lỗi bắt được ở đây: `rows` rỗng, hàng dài ngắn khác nhau, chữ lạ, garage lặp, số garage và danh sách `garages` không khớp,
+cửa garage nằm ngoài bãi hoặc bị tường/garage khác chặn.
+
+### `Validate()` và vì sao màn không bao giờ kẹt
+Trả về danh sách lỗi, rỗng là hợp lệ. Các bước:
+1. `barSize >= 3`.
+2. Thử `CreateBoard()`. Lỗi thì dừng ở đây và báo lỗi **đầu tiên** của cấu trúc (không báo mọi lỗi cấu trúc một lượt).
+3. Phải có ít nhất một xe.
+4. **Lấy dần mọi xe ra được**, không quan tâm thanh chờ. Còn sót xe thì báo `... car(s) can never reach the road, for example ...`.
+5. Mỗi màu có số xe chia hết cho 3, **tính cả xe trong garage**.
+
+**Vì sao bước 4 chứng minh được màn không kẹt, dù người chơi lấy theo thứ tự khác?** Vì xe đã ra được thì mãi ra được (file 01).
+Giả sử người chơi bị kẹt: còn xe mà không xe nào ra được. Xét thứ tự mà bước 4 đã lấy, và chiếc **đầu tiên** trong thứ tự đó mà người chơi chưa lấy (còn trên bãi hoặc trong garage).
+Mọi xe đứng trước nó đã đi hết, nên các ô trống lúc này ít nhất bằng lúc bước 4 lấy được nó, vậy nó phải ra được. Mâu thuẫn.
+(Nếu chiếc đó còn trong garage thì xe đang đứng ở cửa phải là xe đứng trước nó trong hàng đợi, mà xe này cũng đứng trước nó trong thứ tự lấy, nên đã đi rồi. Lại mâu thuẫn.)
+
+Cách hình dung nhanh để nói khi phỏng vấn: đi từ một xe bất kỳ theo lối chỉ né tường và garage ra tới đường; chiếc xe cuối cùng gặp trên lối đó không còn ai chắn, nên ra được.
+Vậy **cách thua duy nhất là đầy thanh**.
+
+`Validate()` không xét màn có **thắng được** không: đó là bài toán tìm kiếm, để `Tools/level_solver.py` làm lúc thiết kế ([file 07](07_solver_va_thiet_ke_man.md)).
+
+### `LevelLoader`
+- **`UnityWebRequest`, không `System.IO`**: trên WebGL, StreamingAssets là địa chỉ web. `GetUrl` giữ nguyên nếu đã có `://`, còn đường dẫn Windows thì đổi sang `file:///`.
+- **`index.json`**: web không liệt kê được thư mục nên cần danh sách tên file, do [file 03](03_level_index_generator.md) sinh tự động.
+- **Gửi cùng lúc, chờ theo thứ tự**: tải song song cho nhanh mà danh sách màn vẫn đúng thứ tự chơi.
+- **Lỗi từng file chỉ bỏ file đó.** Lỗi ở `index.json` thì trả kết quả rỗng (`HasLevels = false`).
+- **Huỷ**: `OperationCanceledException` luôn được ném tiếp, không bị coi là lỗi dữ liệu. `ct.Register(req.Abort, useSynchronizationContext: true)` đưa `Abort` về main thread,
+  vì token có thể bị huỷ trên thread khác.
+- **`finally`** giải phóng mọi request, kể cả khi bị huỷ giữa chừng.
+- **`TrimStart('\uFEFF')`**: bỏ ký tự BOM mà một số trình soạn thảo thêm vào đầu file; `JsonUtility` không đọc được nó.
+- **`Parse`**: JSON sai cú pháp thành `Invalid JSON: ...`; mọi lỗi của `Validate` nối bằng ` | `; thiếu `name` thì đặt `Level {id}`.
+- `LoadLevelAsync` nạp một file lẻ và ném lỗi thay vì bỏ qua. Hiện game không gọi hàm này.
+
+Lựa chọn bị loại: `Resources` hoặc ScriptableObject (phải build lại khi sửa màn, solver Python không đọc thẳng được); Newtonsoft (thêm package trong khi dữ liệu đơn giản).
 
 ## 4. Ví dụ chạy tay với level_01.json
 
-`index.json` hiện tại liệt kê `level_01.json` tới `level_05.json`. Xét riêng `level_01.json`:
+1. `GetUrl("level_01.json")` → `file:///C:/.../StreamingAssets/Levels/level_01.json` trong Editor, hoặc `https://.../StreamingAssets/Levels/level_01.json` trên web.
+2. `FromJson` cho `id = 1`, `name = "First Steps"`, `barSize = 7`, 4 chuỗi `rows`, `garages` rỗng.
+3. `CreateBoard()`: `width = 3`, `height = 4`. Chữ đầu của hàng `r = 0` là `B` → xe 0 blue ở (0, 4-1-0) = (0,3). Chữ cuối của hàng `r = 3` là `B` → xe 11 blue ở (2,0). Tổng 12 xe.
+4. `Validate()` bước 4, mỗi vòng lấy hết xe đang ra được:
 
-1. `GetUrl("level_01.json")` trên Editor Windows ra dạng `file:///C:/Users/.../Assets/StreamingAssets/Levels/level_01.json`;
-   trên WebGL ra dạng `https://<trang game>/StreamingAssets/Levels/level_01.json`.
-2. Tải về được chữ JSON. `JsonUtility.FromJson<LevelData>` cho: `id = 1`, `name = "First Steps"`, `width = 5`, `height = 5`, `barSize = 7`,
-   `hint = "Tap a car to drive it out. Match 3 of a color. Don't fill the bar!"`, 6 phần tử `cars`, `obstacles` rỗng.
-3. `Validate()`:
-   - Có 6 xe: đạt. `barSize = 7 >= 3`: đạt.
-   - `CreateBoard()` tạo 6 xe Id 0..5. Ví dụ xe 4 `{x:3, y:4, dir:"left"}` chiếm (3,4) và (2,4), cả hai nằm trong lưới 5x5;
-     không xe nào đè nhau (bảng các ô ở file 01). Đạt.
-   - Đếm màu: red có 3 xe (Id 0, 1, 3), blue có 3 xe (Id 2, 4, 5). 3 % 3 = 0: đạt.
-   - Danh sách lỗi rỗng.
-4. `name` đã có nên giữ nguyên. Màn được thêm vào `result.Levels` ở vị trí 0.
+| Vòng | Lấy các xe | Còn |
+|---|---|---|
+| 1 | hàng y0: 3 blue | 9 |
+| 2 | hàng y1: 3 red | 6 |
+| 3 | hàng y2: 2 red, 1 blue | 3 |
+| 4 | hàng y3: 1 red, 2 blue | 0 |
 
-Thử làm hỏng để thấy lỗi (nhớ khôi phục file sau khi thử). Lưu ý quan trọng khi demo trong Editor: bấm Play thì
-`LevelIndexGenerator` (file 03) chạy **trước**, gọi cùng `Validate()`, và loại file hỏng khỏi `index.json`. Vì vậy Console chỉ hiện
-**cảnh báo vàng của generator**, còn `LevelLoader` hoàn toàn không đọc file đó (không có dòng đỏ `[LevelLoader]`):
-- Đổi xe đầu thành `"dir": "upp"` → `Parse` ném `FormatException`, `CreateBoard` bọc lại thành lỗi có số màn. Console:
-  `[LevelIndexGenerator] Skipped level_01.json: invalid level data (Level 1: Invalid car direction: 'upp'. Use up/down/left/right.)`
-  Game chạy với 4 màn còn lại.
-- Đổi xe 4 thành `"x": 4` → xe chiếm (4,4) và (3,4), không ra ngoài lưới, không đè xe nào, nên vẫn hợp lệ (chỉ là màn khác đi).
-  Đổi thành `"x": 5` → ô (5,4) nằm ngoài lưới 5x5 → Console:
-  `[LevelIndexGenerator] Skipped level_01.json: invalid level data (Level 1: Car#4 blue (5,4) Left len 2 has cell (5,4) outside the 5x5 grid.)`
-- Xoá một xe blue → Console:
-  `[LevelIndexGenerator] Skipped level_01.json: invalid level data (Color 'blue' has 2 cars, not a multiple of 3.)`
+   Bốn vòng, khớp cột `layers` = 4 của solver. Đếm màu: red 6, blue 6, đều chia hết cho 3. Danh sách lỗi rỗng, màn được thêm vào `Levels`.
 
-Sau mỗi lần thử như trên, `index.json` bị ghi lại còn 4 màn (git báo file đổi). Khôi phục `level_01.json` xong phải **bấm Play lại**
-hoặc chạy `Tools/Regenerate Level Index` để index về đủ 5 màn như cũ.
+Thử làm hỏng (các thông báo này lấy từ chạy `Validate()` thật):
 
-Dòng đỏ `[LevelLoader] Skipped level_01.json: ...` (nội dung sau dấu hai chấm giống phần trong ngoặc ở trên) chỉ xuất hiện khi index **vẫn liệt kê**
-file hỏng: ví dụ sửa file trực tiếp trên server của bản WebGL. Còn khi nạp file lẻ bằng `LoadLevelAsync`, lỗi được ném ra (`FormatException`) thay vì in dòng này.
+| Sửa `rows` | Lỗi |
+|---|---|
+| hàng cuối thành `BB` | `Level 1: row 4 has 2 cells, row 1 has 3.` |
+| hàng cuối thành `BXB` | `Level 1: unknown letter 'X' in row 4.` |
+| hàng cuối thành `BBR` | `Level 1: 5 blue cars, not a multiple of 3.` và `Level 1: 7 red cars, not a multiple of 3.` |
+| hàng hai thành `###` | `Level 1: 3 car(s) can never reach the road, for example Car#0 blue (0,3).` |
+
+Khi bấm Play trong Editor, `LevelIndexGenerator` chạy trước và loại file hỏng khỏi index, nên Console hiện dòng **vàng** `[LevelIndexGenerator] Skipped level_01.json: invalid level data (...)`,
+không phải dòng đỏ `[LevelLoader]`. Sửa lại file xong nhớ bấm Play lần nữa để index có đủ 5 màn.
 
 ## 5. Lỗi thường gặp và cách code đã chặn
 
 | Lỗi | Cách chặn |
-|-----|-----------|
-| Dùng `File.ReadAllText` → chạy trong Editor nhưng bản WebGL không có màn | Chỉ dùng `UnityWebRequest` + `GetUrl` |
-| Đường dẫn Windows `C:\...` đưa thẳng vào `UnityWebRequest` | `GetUrl` đổi sang `file:///` |
-| File lưu dạng UTF-8 có BOM → `JsonUtility` báo lỗi | `TrimStart` bỏ ký tự BOM |
-| Một file hỏng làm cả game không có màn nào | Lỗi từng file chỉ bỏ file đó; `Errors` liệt kê lý do |
-| Màn tải xong sai thứ tự vì tải song song | Gửi song song nhưng chờ theo thứ tự index |
-| Rò `UnityWebRequest` (không giải phóng request) | `finally` Dispose tất cả; request lỗi lúc tạo được Dispose ngay (sửa ở `493c3e6`) |
-| Huỷ từ thread khác gọi `Abort` ngoài main thread | `useSynchronizationContext: true` (sửa ở `493c3e6`) |
-| Lỗi hướng xe không có số màn, chỗ gọi phải bắt nhiều loại lỗi | `CreateBoard` bọc mọi lỗi thành `FormatException("Level {id}: ...")` (sửa ở `493c3e6`) |
-| Số xe mỗi màu không chia hết cho 3 → màn không thể thắng | `Validate` báo lỗi |
-| Gõ `"Red"` ở một xe và `"red"` ở xe khác → nhìn giống nhau mà không ghép | `NormalizeColor` (sửa ở `7df3e0a`) |
-| Có xe không bao giờ ra được (vật cản chắn, hai xe đối đầu) → màn không thể thắng | Bước bóc lớp trong `Validate` báo lỗi (commit `4f05e01`) |
-| Nuốt mất việc huỷ, tưởng là lỗi dữ liệu | `catch (OperationCanceledException) { throw; }` đứng trước `catch (Exception)` |
+|---|---|
+| Viết `rows` ngược, hàng sát đường lên đầu | Quy ước hàng cuối là đường; test `Rows_AreReadTopToBottom_LastRowIsTheRoad`. Viết ngược mà vẫn hợp lệ thì **không** bị báo, phải nhìn bằng mắt |
+| Xe bị tường vây, màn không thể thắng | Bước 4 của `Validate` |
+| Quên đếm xe trong garage khi chia 3 | `Validate` đếm cả; test `CarsInsideGarages_CountTowardMultiplesOfThree` |
+| Garage ở hàng cuối hoặc cửa đâm vào tường | `garage {n} needs a free cell or a car below it.` |
+| Một file hỏng làm mất mọi màn | `try/catch` riêng từng file |
+| Màn sai thứ tự do tải song song | Chờ theo thứ tự index |
+| Rò request, `Abort` ngoài main thread | `finally` Dispose; `useSynchronizationContext: true` |
+| File có BOM | `TrimStart('\uFEFF')` |
 
 ## 6. Câu hỏi phỏng vấn có thể gặp
 
-1. **Thêm màn 6 thì làm gì? (có thể bị yêu cầu làm tại chỗ)**
-   Gợi ý: chép `level_05.json` thành `level_06.json`, sửa `"id": 6`, `name`, xe; chạy
-   `python Tools/level_solver.py Assets/StreamingAssets/Levels/level_06.json` để chắc chắn giải được; bấm Play.
-   `LevelIndexGenerator` tự thêm file vào `index.json`, `LevelLoader` nạp nó, không sửa dòng code nào. Nhớ: tên phải dạng `level_*.json`, id không trùng,
-   mỗi màu bội số của 3. Nếu dữ liệu sai, Console báo rõ dòng `Skipped level_06.json: ...`.
-   **Mẹo cho buổi phỏng vấn:** thêm màn xong, bấm Play rồi nhìn ngay Console xem có dòng vàng `[LevelIndexGenerator]` không.
-   Lúc Play, file sai tên, JSON hỏng hay dữ liệu sai chỉ hiện cảnh báo vàng, Play vẫn chạy với các màn còn lại (có chủ ý: một file lỗi không chặn
-   việc thử các màn khác). Nên nếu không nhìn Console, bạn sẽ chỉ thấy "màn 6 không có" mà không biết vì sao.
-   File mẫu màn 6 đã chạy qua solver có sẵn ở cuối mục 5 của file 06.
+1. **Thêm màn 6 ngay bây giờ?**
+   Gợi ý: tạo `Assets/StreamingAssets/Levels/level_06.json` (mẫu ở mục 3 đã chạy qua solver và `Validate()`, 21 xe); chạy `python Tools/level_solver.py Assets/StreamingAssets/Levels/level_06.json`;
+   bấm Play; nhìn Console có dòng vàng không; bấm nút Levels. Không sửa code. Muốn test tự động kiểm cả màn 6 thì thêm vào test, xem [file 04](04_game_session.md).
 
-2. **Vì sao không đọc file bằng `System.IO`?**
-   Gợi ý: trên WebGL, StreamingAssets là thư mục trên máy chủ web; trình duyệt chỉ tải được qua HTTP. `UnityWebRequest` chạy được trên mọi nền tảng.
-   Cũng vì thế phải có `index.json`: web không liệt kê được thư mục.
+2. **Làm sao bạn chắc màn không bao giờ kẹt?**
+   Gợi ý: nêu tính chất "xe đã ra được thì mãi ra được" rồi lập luận ở mục 3. Nên chỉ cần thử **một** thứ tự lấy xe là kết luận được cho mọi thứ tự.
 
-3. **Vì sao gửi mọi request cùng lúc nhưng lại `await` lần lượt?**
-   Gợi ý: gửi cùng lúc để tải song song (nhanh); chờ theo thứ tự để danh sách màn đúng thứ tự chơi mà không cần sắp xếp lại.
-   Tổng thời gian xấp xỉ bằng file chậm nhất, không phải tổng các file.
+3. **Vậy tại sao vẫn còn `LoseReason.NoMoves`?**
+   Gợi ý: phòng khi `GameSession` được tạo từ dữ liệu chưa qua `Validate()`. Có test riêng `NoMoves_IsASafetyNet_ForUncheckedLevels`.
 
-4. **`CancellationToken` và `useSynchronizationContext: true` để làm gì?**
-   Gợi ý: cho phép huỷ khi người chơi thoát hoặc khi quá thời gian. Hàm đăng ký có thể chạy trên thread khác, mà `req.Abort()` là API Unity chỉ chạy trên main thread;
-   tham số này đưa lời gọi về main thread. Đây là lỗi review đã tìm ra.
+4. **Vì sao gửi request cùng lúc nhưng `await` lần lượt?**
+   Gợi ý: tải song song nên tổng thời gian gần bằng file chậm nhất; chờ lần lượt để giữ thứ tự mà không phải sắp xếp lại.
 
-5. **Vì sao `Validate` không kiểm tra màn có giải được không?**
-   Gợi ý: kiểm tra giải được là bài toán tìm kiếm, có thể chậm với màn lớn; làm lúc thiết kế bằng solver Python là đủ, game lúc chạy chỉ cần chặn
-   dữ liệu hỏng về cấu trúc. Nếu được hỏi tiếp: có thể viết solver C# dùng chính `GridBoard`/`HoldingBar` và chạy trong Editor (điểm cộng của đề).
+5. **Vì sao `Validate` không kiểm tra giải được?**
+   Gợi ý: kẹt hay không thì kiểm rất nhanh; thắng được hay không phụ thuộc thanh chờ, phải tìm kiếm nhiều trạng thái. Việc đó làm một lần lúc thiết kế bằng solver. Bước tiếp theo có thể làm: gọi solver khi build.

@@ -1,197 +1,165 @@
-# 01. Logic lõi (Assets/Scripts/Core)
+# 01. Luật bãi xe và thanh chờ (Core)
 
-File: `Cell.cs`, `Direction.cs`, `Car.cs`, `GridBoard.cs`, `HoldingBar.cs`, `CarMatch.Core.asmdef`.
-Commit: `8a3a48f` (viết lần đầu), `493c3e6` (sửa sau review: `GridBoard.Cars` trả về bản sao), `a11a684` (đổi mọi thông báo lỗi sang tiếng Anh, không đổi logic).
+File (đều trong `Assets/Scripts/Core/`): `Cell.cs`, `Car.cs`, `CarColors.cs`, `Garage.cs`, `GridBoard.cs`, `HoldingBar.cs`.
+Luật hiện tại vào repo ở commit `33ec072`. Đặc tả: `Docs/LUAT_V3.md`.
+
+Đọc tiếp: [02 nạp màn](02_level_loader.md), [03 sinh index](03_level_index_generator.md), [04 ván chơi và test](04_game_session.md),
+[05 Boot và WebGL](05_boot_webgl.md), [06 hiển thị](06_choi_duoc_5_man.md), [07 solver và thiết kế màn](07_solver_va_thiet_ke_man.md).
 
 ## 1. Mục đích
 
-Đây là "bộ não" của game, viết bằng C# thuần, không dùng gì của Unity. Nó trả lời ba câu hỏi:
-xe này chạm vào thì có chạy ra được không (và nếu không thì bị cái gì chặn), xe ra rồi thì xếp
-vào thanh chờ ở chỗ nào và có ghép được 3 xe cùng màu không, và ván đang thắng, thua hay chơi tiếp.
-Phần hình ảnh và animation (file 06) chỉ việc hỏi bộ não này rồi vẽ theo.
+Phần này trả lời các câu hỏi của luật chơi: xe nào ra được, chạy lối nào, garage nhả xe lúc nào, xe vào chỗ nào trên thanh chờ, khi nào ghép 3.
+Nó là C# thuần, không biết gì về Unity (asmdef có `noEngineReferences: true`), nên luật không lẫn với hình và test được không cần mở scene.
+
+### Vì sao bỏ luật mũi tên
+
+Bản đầu cho mỗi xe một hướng cố định; xe chạy thẳng theo hướng đó. Sau đó Minh quay màn 8 của game gốc và xem lại từng giây:
+
+| Bằng chứng | Kết luận |
+|---|---|
+| Giây 3: lấy xe xanh dương thì xe xanh lá ở **cột bên cạnh** mở mắt | Bãi là lưới, hở được sang ngang; không chia làn |
+| Xe chạy theo lối trống, có rẽ, rồi mới ra đường | Cần một **lối trống ra đường**, không phải đường thẳng theo mũi tên |
+| Giây 17: xe trước garage đi thì xe sau ló ra ngay, số 5 thành 4 | Garage nhả xe ngay khi ô trước cửa trống |
+| Màn 72 (video YouTube): xe cạnh ô trống bị vây kín vẫn nhắm mắt | Ô trống phải thông ra đường mới tính |
+
+Dòng cuối chỉ có một màn làm bằng chứng, nên nói là "quan sát được", đừng nói "chắc chắn". Bản này cũng làm gọn một điểm: cửa garage luôn quay xuống,
+còn game gốc có thể quay nhiều hướng. Bản cuối của luật cũ nằm ở commit `d41d3ae`.
 
 ## 2. Luồng chạy
 
-Lớp điều phối một ván là `GameSession` (file 04); phần nhận chạm và vẽ hình là `GameController`, `BoardView` (file 06).
-Sơ đồ dưới tập trung vào cách các lớp lõi gọi nhau.
-
-Khi vào màn:
-
-1. `LevelLoader` nạp file JSON thành `LevelData` (xem file 02).
-2. `LevelData.CreateBoard()` tạo các `Car` (Id = vị trí trong mảng `cars`) rồi gọi `new GridBoard(width, height, cars, obstacles)`.
-   Hàm dựng này kiểm tra từng ô của từng xe: nằm trong lưới, không đè vật cản, không đè xe khác.
-3. `LevelData.CreateHoldingBar()` gọi `new HoldingBar(barSize)`.
-
-Khi người chơi chạm một xe:
+Khi vào màn, `LevelData.CreateBoard()` gọi `new GridBoard(...)`. Khi chạm, `GameSession.Tap` (file 04) gọi lần lượt các hàm dưới đây:
 
 ```mermaid
-sequenceDiagram
-    participant P as Người chơi
-    participant S as GameSession
-    participant B as GridBoard
-    participant H as HoldingBar
-    P->>S: chạm vào xe
-    S->>B: TryRemove(car, out removed)
-    B->>B: CheckExit(car): đi từ đầu xe ra mép
-    alt removed == false
-        B-->>S: ExitCheck (Path, BlockingCar, BlockedAt)
-        S-->>P: animation húc vào vật chặn rồi lùi lại
-    else removed == true
-        B-->>S: ExitCheck (Path tới mép), xe đã bị gỡ khỏi bãi
-        S->>H: Add(car)
-        H-->>S: HoldingAddResult (InsertIndex, Matched, IsFullAfter)
-        S->>S: bãi trống và thanh trống? -> thắng
-        S->>H: IsFull? -> thua (BarFull)
-        S->>B: IsDeadlocked? -> thua (NoMoves)
-    end
+flowchart TD
+    N["new GridBoard(...)"] --> R0["TryRelease từng garage<br/>(ô trước cửa có thể trống sẵn)"] --> M0["_distance = MeasureFromRoad()"]
+    T["Chạm ô"] --> A["GetCarAt(cell)"] --> B{"CanExit(car)?"}
+    B -- không --> C["Blocked: không đổi gì"]
+    B -- có --> D["Take(car)"]
+    D --> E["1. FindPath: lối ra"] --> F["2. xoá xe khỏi _cars"] --> G["3. garage có cửa ở ô đó nhả xe"] --> H["4. MeasureFromRoad lại"]
+    H --> I["HoldingBar.Add(car)"] --> J{"đủ 3 cùng màu?"}
+    J -- có --> K["xoá bộ ba, dồn trái"]
+    J -- không --> L["giữ trên thanh"]
 ```
 
-`GameSession.EvaluateEnd` xét theo thứ tự: bãi và thanh đều trống (thắng) → thanh đầy (thua) → bãi kẹt (thua). Chi tiết ở file 04.
+## 3. Nguyên lý
 
-## 3. Nguyên lý từng lớp
+### `Cell`, `Car`, `CarColors`
+- **`Cell`**: toạ độ (x, y). x tăng sang phải, y tăng lên trên, **y = 0 là hàng sát đường**. Là `readonly struct` có `Equals`/`GetHashCode` riêng,
+  nên dùng làm khoá của `Dictionary` và `HashSet` được.
+- **`Car`**: bất biến, có `Id`, `Color`, `Cell`; mỗi xe chiếm đúng một ô. Xe trong garage có `Cell` là **ô trước cửa**, nơi nó sẽ hiện ra,
+  nên khi nhả xe không phải tạo xe mới hay đổi toạ độ. `Id` cho phần hiển thị biết hình nào ứng với xe nào.
+- **`CarColors.FromLetter`**: đổi `'R'` thành `"red"`..., trả `null` nếu chữ đó không phải xe. Có 10 màu.
 
-### `Cell` (struct chỉ đọc)
-Một ô (X, Y). Y = 0 là hàng dưới cùng, giống file JSON, để không phải lật trục khi đọc dữ liệu.
-- Dùng `struct` vì nó nhỏ (2 số int), tạo rất nhiều lần khi đi dọc đường ra; không tạo rác cho bộ thu gom bộ nhớ.
-- Có `+` và `* k` để viết `Origin + step * i` cho gọn.
-- Tự cài `Equals`/`GetHashCode` vì `Cell` được dùng làm khoá trong `Dictionary` và `HashSet`.
-  Nếu để mặc định, `ValueType.Equals` phải boxing và có thể dùng reflection, còn `GetHashCode` mặc định có thể chỉ dựa vào một trường; tự viết thì nhanh và chắc chắn đúng.
-- Lựa chọn bị loại: dùng `Vector2Int` của Unity. Bị loại vì lõi không được phụ thuộc Unity (xem asmdef).
+### `Garage`
+Một hàng đợi (`Queue<Car>`): xe vào trước ra trước. `Door` là ô ngay bên dưới. `Release()` là `internal`, nên phần hiển thị không tự nhả xe được.
+Bên ngoài chỉ đọc được `Count`, không có hàm nào cho xem màu xe kế tiếp: màu là thông tin ẩn.
 
-### `Direction` + `DirectionExtensions`
-- `ToOffset()`: Up = (0, +1), Down = (0, -1), Left = (-1, 0), Right = (+1, 0).
-- `Parse("up")`: đọc chuỗi từ JSON, bỏ khoảng trắng, không phân biệt hoa thường. Chuỗi lạ thì ném `FormatException`
-  có câu báo lỗi rõ ràng (`Invalid car direction: 'upp'. Use up/down/left/right.`).
-- Lựa chọn bị loại: `Enum.Parse`. Nó chấp nhận cả số ("2") và báo lỗi khó hiểu hơn.
+### `GridBoard`: dữ liệu
+- `_cars`: `Dictionary<Cell, Car>`, hỏi "ô này có xe nào" là ra ngay.
+- `_walls`: `HashSet<Cell>`. `_garages`: danh sách.
+- `_distance`: với mỗi **ô trống thông ra đường**, còn mấy bước nữa tới hàng y = 0. Ô không có trong bảng nghĩa là bị chắn hoặc bị vây kín.
 
-### `Car` (bất biến)
-- Giữ `Id`, `Origin` (ô đuôi), `Length`, `Direction`, `Color`.
-- `Head = Origin + hướng * (Length - 1)`: ô cuối là đầu xe. Ví dụ xe `(0,1) dài 2 hướng up` chiếm (0,1), (0,2), đầu ở (0,2).
-- `Cells`: liệt kê các ô từ đuôi tới đầu bằng `yield return`, không lưu mảng.
-- Vì sao bất biến: xe không bao giờ đổi chỗ trên bãi; nó chỉ có hai trạng thái "còn trên bãi" hoặc "đã ra".
-  Không có hàm sửa vị trí thì không thể lỡ tay làm lệch bảng `_occupied` của `GridBoard`.
-- Màu là `string`, không phải enum: thêm màu "pink" trong màn 6 không cần sửa code (đề bài yêu cầu dữ liệu tách khỏi code).
-- Hàm dựng chặn `length < 1` và màu rỗng ngay từ đầu.
+### `MeasureFromRoad()`: BFS từ đường vào
+BFS (loang theo chiều rộng) giống đổ nước từ đường vào bãi: nước vào các ô trống ở hàng y = 0 trước, rồi sang ô trống kề bên, cứ thế lan dần.
+Nước không đi qua tường, garage hay xe (`IsFree`). Ô nào tới trước thì số bước nhỏ hơn, nên `_distance` chính là **khoảng cách ngắn nhất**.
 
-### `GridBoard`
-Ba cấu trúc dữ liệu:
-- `_occupied: Dictionary<Cell, Car>`: ô nào đang có xe nào. Hỏi "ô (2,3) có gì" mất O(1), không phải duyệt mọi xe.
-- `_obstacles: HashSet<Cell>`: các ô vật cản.
-- `_cars: Dictionary<int, Car>`: xe còn trên bãi theo Id.
+- **Vì sao loang từ đường chứ không từ từng xe?** Một lần loang trả lời cho mọi xe. Tìm đường riêng từng xe thì đầu màn 5 có 30 xe trên bãi phải tìm 30 lần.
+- **Vì sao BFS, không phải DFS?** DFS cũng biết xe nào ra được, nhưng không bảo đảm lối ngắn nhất. BFS cho cả hai.
+- **Vì sao không dùng A\* hay Dijkstra?** Mỗi bước đều có giá bằng nhau nên BFS đã cho lối ngắn nhất; lưới lại nhỏ (màn 5 chỉ 7x6 ô).
+- Tính lại toàn bộ sau mỗi nước đi. Cập nhật từng phần nhanh hơn nhưng dễ sai, mà ở đây không cần.
 
-Hàm quan trọng:
-- **Hàm dựng**: kiểm tra mọi thứ một lần (ngoài lưới, đè nhau, trùng Id, vật cản khai báo hai lần) và ném `ArgumentException`.
-  Nhờ vậy sau khi tạo xong, bãi luôn hợp lệ, các hàm khác không cần kiểm tra lại.
-- **`CheckExit(car)`**: bắt đầu từ ô ngay trước đầu xe, bước từng ô theo hướng mũi tới khi ra khỏi lưới.
-  Gặp vật cản thì dừng với `BlockedByObstacle = true`; gặp xe thì dừng với `BlockingCar = xe đó`; đi hết thì `CanExit = true`.
-  Trả về cả `Path` (các ô trống đã đi qua) để phần hình ảnh làm animation "chạy ra" hoặc "húc rồi lùi lại" mà không phải tính lại.
-- **`TryRemove(car, out removed)`**: gọi `CheckExit`, ra được thì xoá các ô của xe khỏi `_occupied` và xoá xe khỏi `_cars`.
-  Gộp kiểm tra và gỡ làm một để không ai gỡ một xe đang bị chặn.
-- **`GetMovableCars()`**: danh sách xe đang ra được (dùng cho nút gợi ý sau này).
-- **`IsDeadlocked`**: còn xe nhưng không xe nào ra được. Dừng ngay khi thấy một xe ra được.
-- **`Cars`**: trả về **bản sao** `new List<Car>(...)`. Trước review nó trả về `_cars.Values` (danh sách đang sống):
-  nếu code khác vừa duyệt `Cars` vừa gọi `TryRemove` thì sẽ bị lỗi "Collection was modified".
-- **`Contains(car)`**: so cả Id và `ReferenceEquals`, để một xe của ván cũ (cùng Id) không bị nhầm là xe của ván mới.
+### `CanExit(car)`
+Đúng nếu xe ở hàng y = 0, hoặc một trong 4 ô kề có trong `_distance`. Không cần tìm đường: có trong bảng nghĩa là đã có lối ra.
 
-Lựa chọn bị loại:
-- Mảng 2 chiều `Car[width, height]`: cũng được, nhưng phải tự kiểm tra biên khi truy cập; `Dictionary` gọn hơn với lưới nhỏ (5x5 đến khoảng 8x8).
-- Cho xe trượt từng ô rồi dừng lại khi bị chặn (giống Rush Hour): sai luật. Luật ở đây là "ra hết hoặc không đi đâu cả", khớp `Tools/level_solver.py`.
+### `FindPath(car)`
+Từ ô của xe, luôn bước sang ô kề có số nhỏ nhất, tới khi y = 0. Mỗi bước số này giảm nên không thể đi vòng tròn.
+Nếu hai ô bằng nhau thì chọn theo thứ tự của `Neighbors`: xuống, trái, phải, lên (vì so sánh là `d < best`, ô đến trước được giữ).
+`Path` không chứa ô của chính xe. Xe đã ở hàng y = 0 thì `Path` rỗng.
 
-### `HoldingBar`
-- `_slots: List<Car>` có `Capacity = barSize` chỗ. `MatchCount = 3`.
-- **`Add(car)`**:
-  1. Tìm xe cùng màu cuối cùng trên thanh; chèn ngay sau nó. Chưa có màu đó thì thêm vào cuối.
-     Nhờ vậy các xe cùng màu luôn nằm liền nhau.
-  2. Đếm số xe cùng màu = `insert - firstSame + 1` (đúng vì nhóm màu liền nhau).
-  3. Đủ 3 thì xoá 3 xe từ vị trí `insert - 2`; các xe bên phải tự dồn sang trái.
-  4. Trả `HoldingAddResult`: `InsertIndex` (để animation biết xe bay vào ô nào), `Matched` và `MatchedStartIndex`
-     (để animation biết 3 xe nào biến mất), `IsFullAfter` (thanh vẫn đầy **sau khi** đã xoá bộ ba = thua).
-- Vì sao kiểm tra đầy **sau khi xoá**: nếu thanh 7 chỗ đang có 6 xe và xe thứ 7 tạo thành bộ ba, người chơi không thua. Khớp với solver: "còn lại >= barSize là thua".
-- Thêm vào thanh đã đầy thì ném `InvalidOperationException`: đó là lỗi lập trình (lẽ ra ván đã kết thúc), không phải tình huống bình thường.
-- Hàm dựng chặn `capacity < 3` vì thanh nhỏ hơn 3 không bao giờ ghép được.
-- Lựa chọn bị loại: luôn thêm vào cuối rồi tìm 3 xe cùng màu bất kỳ. Khác với game gốc (xe tự xếp cạnh xe cùng màu) và khó làm animation.
+### `Take(car)`: vì sao đúng thứ tự này
+1. **Tìm lối trước** khi đổi bãi: lúc này `_distance` còn đúng.
+2. Xoá xe.
+3. Garage có cửa ở **đúng ô vừa trống** nhả xe ngay. Lấy xe ở chỗ khác thì garage không phản ứng.
+4. **Loang lại sau khi garage nhả**: nếu loang trước, ô trước cửa bị coi là trống và có xe được mở lối oan.
 
-### `CarMatch.Core.asmdef` với `noEngineReferences: true`
-- Tách lõi thành một assembly riêng và **cấm** nó tham chiếu `UnityEngine`. Lỡ gõ `using UnityEngine;` trong thư mục Core là báo lỗi biên dịch ngay.
-- Lợi ích: chạy và kiểm thử được bằng `dotnet` ngoài Unity (AI_LOG ghi đã tự kiểm bằng chương trình dotnet giải cả 5 màn);
-  logic không dính vào khung hình hay MonoBehaviour; sửa phần hình ảnh không làm Unity biên dịch lại lõi.
-- `autoReferenced: true` nên code trong `Assets/Scripts/Game` (assembly mặc định) dùng được `CarMatch.Core` mà không cần khai báo thêm.
+Hai hệ quả dùng được ở file 02 và 04:
+- **Xe đã ra được thì mãi ra được.** Tường và garage không đổi, xe chỉ bớt đi, còn ô trước cửa garage được lấp ngay trong `Take`, nên vùng trống thông ra đường không bao giờ nhỏ lại.
+- **Xe vừa được garage nhả ra luôn ra được ngay**, vì nó đứng đúng chỗ của chiếc xe vừa ra được.
+
+`Take` ném `InvalidOperationException` nếu xe bị chặn hoặc không còn trên bãi. `GameSession` đã hỏi `CanExit` trước, nên lỗi này chỉ xảy ra khi code gọi sai.
+
+### `HoldingBar.Add(car)`
+- Chèn ngay **sau xe cùng màu cuối cùng**; chưa có thì thêm vào cuối. Vì thế xe cùng màu luôn đứng liền nhau.
+- Đủ `MatchCount` (3) xe thì xoá cả ba. `InsertIndex` là vị trí **trước** khi xoá; `MatchedStartIndex` là chỗ bộ ba bắt đầu.
+- Thanh đầy được xét **sau khi xoá**: xe thứ 7 mà hoàn thành bộ ba thì không thua.
+- Thêm vào thanh đã đầy thì ném `"The holding bar is full."`, vì lẽ ra ván đã thua từ trước.
 
 ## 4. Ví dụ chạy tay với level_01.json
 
-Lưới 5x5, `barSize = 7`, không vật cản. Id xe = vị trí trong mảng:
-
-| Id | Màu | Origin | Hướng | Các ô | Đầu xe |
-|----|-----|--------|-------|-------|--------|
-| 0 | red  | (0,1) | up    | (0,1) (0,2) | (0,2) |
-| 1 | red  | (2,0) | up    | (2,0) (2,1) | (2,1) |
-| 2 | blue | (1,3) | right | (1,3) (2,3) | (2,3) |
-| 3 | red  | (4,0) | up    | (4,0) (4,1) | (4,1) |
-| 4 | blue | (3,4) | left  | (3,4) (2,4) | (2,4) |
-| 5 | blue | (3,1) | down  | (3,1) (3,0) | (3,0) |
-
-Bãi lúc đầu (hàng trên cùng là y = 4; R = red, B = blue, số = Id):
+Bốn hàng trong JSON là `BRB`, `RBR`, `RRR`, `BBB`. Hàng cuối sát đường nên là y = 0. Số đi kèm là Id:
 
 ```
-y4:  .   .   B4  B4  .
-y3:  .   B2  B2  .   .
-y2:  R0  .   .   .   .
-y1:  R0  .   R1  B5  R3
-y0:  .   .   R1  B5  R3
-     x0  x1  x2  x3  x4
+y3:  B0  R1  B2
+y2:  R3  B4  R5
+y1:  R6  R7  R8
+y0:  B9  B10 B11
+     x0  x1  x2
+------- đường -------
 ```
 
-Kết quả `CheckExit` lúc đầu: xe 0, 2, 3, 4, 5 ra được. Chỉ xe 1 bị chặn: đi từ (2,2) lên (2,3) thì gặp xe 2,
-nên `CanExit = false`, `Path = [(2,2)]`, `BlockingCar = xe 2`, `BlockedAt = (2,3)`.
-Nếu người chơi chạm xe 1 lúc này: bãi và thanh chờ không đổi, chỉ có animation húc.
+Lúc đầu bãi kín, không có ô trống nên `_distance` **rỗng**. Chỉ ba xe hàng y = 0 ra được.
 
-Chạy theo lời giải của solver `red(0,1)^ blue(1,3)> red(4,0)^ blue(3,4)< red(2,0)^ blue(3,1)v`:
+| Chạm | `Path` | `_distance` sau đó | Xe ra được sau đó | Thanh |
+|---|---|---|---|---|
+| (1,2) xe 4 | bị chặn | rỗng | (0,0) (1,0) (2,0) | trống |
+| (2,0) xe 11 | rỗng | (2,0)=0 | (0,0) (1,0) **(2,1)** | B |
+| (1,0) xe 10 | rỗng | thêm (1,0)=0 | (0,0) (1,1) (2,1) | B B |
+| (0,0) xe 9 | rỗng | cả hàng y0 = 0 | (0,1) (1,1) (2,1) | B B B → nổ → trống |
+| (2,1) xe 8 | (2,0) | thêm (2,1)=1 | (0,1) (1,1) (2,2) | R |
 
-| Bước | Chạm | CheckExit (Path) | InsertIndex | Ghép | Thanh chờ sau bước | Xe còn trên bãi |
-|------|------|------------------|-------------|------|--------------------|-----------------|
-| 1 | xe 0 red (0,1) up | (0,3) (0,4) → ra | 0 | không | [R0] | 1 2 3 4 5 |
-| 2 | xe 2 blue (1,3) right | (3,3) (4,3) → ra | 1 | không | [R0, B2] | 1 3 4 5 |
-| 3 | xe 3 red (4,0) up | (4,2) (4,3) (4,4) → ra | 1 (chen sau R0, đẩy B2 sang phải) | không | [R0, R3, B2] | 1 4 5 |
-| 4 | xe 4 blue (3,4) left | (1,4) (0,4) → ra | 3 | không | [R0, R3, B2, B4] | 1 5 |
-| 5 | xe 1 red (2,0) up | (2,2) (2,3) (2,4) → ra (xe 2 và 4 đã đi) | 2 | R0 R3 R1, `MatchedStartIndex = 0` | [B2, B4] | 5 |
-| 6 | xe 5 blue (3,1) down | rỗng (đầu xe (3,0) đã sát mép dưới) → ra | 2 | B2 B4 B5, `MatchedStartIndex = 0` | [] | (không còn) |
+Xét kỹ dòng (2,1): trước khi lấy, xe 8 kề (2,0) có số 0, nên `CanExit` đúng. `FindPath` bước xuống (2,0), y = 0 nên dừng. Sau đó (2,1) trống và cách hàng sát đường 1 bước.
+Các nước còn lại ở [file 04](04_game_session.md).
 
-Sau bước 6: `IsFullAfter = false`, `board.IsEmpty = true` → **thắng**.
-Thanh chờ đông nhất là 4 xe (bước 4), còn xa mới đầy 7, nên màn 1 không thể thua do thanh chờ
-(solver cũng báo "thanh chờ tối thiểu 3/7, chơi bừa thua 0%"). Đây đúng là màn làm quen.
+`level_01` không có lối rẽ và không có garage, nên thêm hai ví dụ:
 
-Bước 3 cho thấy luật "xếp cạnh xe cùng màu": R3 không vào cuối thanh mà chen vào ô 1, ngay sau R0.
+**Đi vòng tường** (test `Path_GoesAroundWalls_ByTheShortestWay`), số là `_distance`, xe đỏ ở (0,2):
+```
+y2:  R  3  2
+y1:  #  #  1
+y0:  0  0  0
+```
+Xe đi theo 3, 2, 1, 0, tức là (1,2) (2,2) (2,1) (2,0).
+
+**Garage ở `level_04`**: cửa là ô (1,2), bên trong 5 xe `RBYGG`. Chạm (1,0), (1,1), rồi (1,2): xe xanh lá ở (1,2) đi ra theo (1,1) (1,0), garage nhả ngay xe **đỏ** vào (1,2), số còn lại là 4.
+Chạm (1,2) lần nữa thì xe đỏ đi, xe xanh dương ra, còn 3.
 
 ## 5. Lỗi thường gặp và cách code đã chặn
 
 | Lỗi | Cách chặn |
-|-----|-----------|
-| Trục Y bị lật (JSON coi y = 0 là dưới, màn hình Unity cũng vậy, nhưng nhiều người quen y = 0 là trên) | `Cell` và tài liệu thống nhất y = 0 là hàng dưới, giống solver Python |
-| Nhầm đầu xe với đuôi xe | `Head` là ô **cuối** theo hướng; ví dụ cụ thể ngay trong comment của `Car` |
-| Dữ liệu màn có xe ra ngoài lưới hoặc đè nhau | Hàm dựng `GridBoard` ném `ArgumentException` có tên xe và ô bị lỗi |
-| Duyệt danh sách xe rồi gỡ xe trong vòng lặp → "Collection was modified" | `Cars` trả về bản sao (sửa ở `493c3e6`) |
-| Gỡ một xe đang bị chặn | Chỉ có `TryRemove`, luôn gọi `CheckExit` trước khi gỡ |
-| Báo thua oan khi xe thứ 7 tạo bộ ba | `IsFullAfter` tính sau khi đã xoá bộ ba |
-| Thêm xe vào thanh đã đầy | Ném `InvalidOperationException` để lộ lỗi ngay khi chạy thử |
-| Lỡ dùng API Unity trong lõi | asmdef `noEngineReferences: true` báo lỗi biên dịch |
-| Màu mới phải sửa code | Màu là `string`; solver cũng sửa ở `493c3e6` để đọc bảng màu từ chính màn chơi thay vì cố định 6 màu |
+|---|---|
+| Ô trống bị vây kín vẫn mở lối cho xe bên cạnh | Loang từ đường vào, ô bị vây không bao giờ có trong `_distance`; test `EnclosedEmptyCell_DoesNotOpenItsNeighbors` |
+| Xe chui qua garage đã hết xe | `IsFree` chặn mọi ô garage, không xét số xe; test `Garage_BlocksTheWay_EvenWhenEmpty` |
+| Ô trước cửa trống từ đầu màn mà garage không nhả | Constructor gọi `TryRelease` cho từng garage; test `Garage_FillsEmptyDoor_AtStart` |
+| Lấy xe ở chỗ khác mà garage cũng nhả | Chỉ xét garage có `Door == car.Cell`; test `TakingACarElsewhere_DoesNotTriggerGarage` |
+| Loang trước khi garage nhả xe, mở lối oan | `MeasureFromRoad` là bước cuối của `Take` |
+| Loang ra ngoài lưới hoặc lặp mãi | `IsFree` kiểm biên, `distance.ContainsKey` bỏ ô đã thăm |
+| Xe thứ 7 hoàn thành bộ ba mà vẫn tính thua | Xoá bộ ba trước, xét đầy sau |
 
 ## 6. Câu hỏi phỏng vấn có thể gặp
 
-1. **Vì sao tách logic ra khỏi Unity (asmdef không có engine)?**
-   Gợi ý: kiểm thử được bằng dotnet, không cần mở Unity; logic khớp 1-1 với solver Python nên so kết quả được;
-   phần hình ảnh thay đổi thoải mái mà không đụng luật chơi. Trình bày: "Mình đã giải cả 5 màn bằng chương trình dotnet dùng chính các lớp này."
+1. **Làm sao biết xe nào ra được?**
+   Gợi ý: BFS một lần từ đường vào qua các ô trống. Xe ở hàng sát đường, hoặc kề một ô đã loang tới, thì ra được. Một lần loang dùng cho mọi xe và cho luôn lối ngắn nhất.
 
-2. **Kiểm tra một xe ra được mất bao lâu? Có cần tối ưu không?**
-   Gợi ý: đi tối đa `max(width, height)` ô, mỗi ô tra `Dictionary` O(1). `IsDeadlocked` là O(số xe × cạnh lưới), với 20–30 xe trên lưới 8x8 là vài trăm phép tra, không đáng kể. Tối ưu sớm không có lợi.
+2. **Vì sao không tìm đường từ mỗi xe, và vì sao BFS chứ không phải DFS?**
+   Gợi ý: tìm từ mỗi xe là lặp lại cùng một việc. DFS không bảo đảm ngắn nhất; BFS bảo đảm vì mọi bước có giá bằng nhau.
 
-3. **Nếu thanh chờ có 6/7 xe và xe mới tạo thành bộ ba thì sao?**
-   Gợi ý: chèn vào thành 7, xoá 3 còn 4, `IsFullAfter = false`, chơi tiếp. Chỉ thua khi sau khi xoá vẫn còn 7.
+3. **Trong `Take`, đổi bước garage nhả xe và bước loang cho nhau thì sao?**
+   Gợi ý: ô trước cửa bị coi là trống, xe kề nó và xe sâu hơn có thể được báo ra được trong khi thật ra ô đó đã có xe. Kết quả là xe chạy xuyên xe khác.
 
-4. **Vì sao `Car` bất biến và màu là string?**
-   Gợi ý: xe không bao giờ đổi chỗ, chỉ "còn" hoặc "đã ra", nên không cần setter và không thể làm lệch `_occupied`.
-   Màu là string để thêm màu ở màn mới chỉ cần sửa JSON (và bảng màu hiển thị), không sửa logic.
+4. **Độ phức tạp của một lần chạm?**
+   Gợi ý: loang thăm mỗi ô nhiều nhất một lần, mỗi ô xét 4 hướng. `IsFree` duyệt thêm danh sách garage, nên khoảng số ô × số garage. Màn 5 có 42 ô và 3 garage: rất nhỏ.
+   Nếu lưới lớn thì đổi garage sang `HashSet<Cell>`.
 
-5. **Sửa nhanh: muốn ghép 4 xe thay vì 3 thì sửa ở đâu?**
-   Gợi ý: đổi `HoldingBar.MatchCount`. Các chỗ khác đã dùng hằng này: `start = insert - (MatchCount - 1)`, kiểm tra capacity,
-   `LevelData.Validate` (mỗi màu chia hết cho `MatchCount`). Nhưng phải sửa thêm số 3 trong `Tools/level_solver.py` (`x%3`) và dữ liệu các màn, vì màn hiện tại có số xe mỗi màu là bội của 3.
+5. **Muốn garage quay được nhiều hướng thì sửa gì?**
+   Gợi ý: cho `Garage` thêm hướng và tính `Door` theo hướng đó; `GridBoard` chỉ dùng `Door` nên luật nhả xe không đổi. Phải sửa thêm: định dạng JSON và phần tính `door` trong `LevelData.CreateBoard`,
+   hình cửa trong `GarageView`, `level_solver.py` và `SolverRules` trong test (cả hai đang coi cửa là ô ngay bên dưới).

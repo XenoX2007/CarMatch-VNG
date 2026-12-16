@@ -10,13 +10,16 @@ Commit: `8aee0d2` (BootScreen, scene Boot, cài đặt build), `b3ad9f8` (các f
 `a11a684` (đổi mọi chữ trong game sang tiếng Anh: UI, tên màn, thông báo lỗi),
 `7df3e0a` (scene build đổi từ Boot sang Game).
 
-> **Hiện nay:** bản build mở thẳng scene `Game` (file 06). `Boot` được giữ lại để kiểm tra riêng việc nạp dữ liệu: mở `Boot.unity` trong Editor rồi bấm Play.
+> **Bản WebGL của luật lưới + garage** đã build xong lúc 11:13 ngày 16/12. Đã chơi thử qua server cục bộ bằng Edge headless: script bấm chuột (cửa sổ 1280x800, khung game 960x600)
+> và chạm cảm ứng (390x844) theo lời giải của solver, thắng đủ 5 màn, bấm "Next Level" giữa các màn, Console không có lỗi. Chưa thử trên điện thoại thật và trên itch.io.
+>
+> **Hiện nay:** bản build mở thẳng scene `Game` ([file 06](06_choi_duoc_5_man.md)). `Boot` được giữ lại để kiểm tra riêng việc nạp dữ liệu: mở `Boot.unity` trong Editor rồi bấm Play.
 > Phần nói về `BootScreen` dưới đây vẫn đúng với code; sơ đồ và ví dụ khởi động trên web mô tả lúc Boot còn là scene build (trước `7df3e0a`).
 
 ## 1. Mục đích
 
 Trước khi làm giao diện chơi thật, cần chắc chắn một điều dễ hỏng nhất trên web: **bản WebGL có đọc được các file màn trong StreamingAssets không**.
-Scene `Boot` làm đúng việc đó: khi scene mở, nó gọi `LevelLoader.LoadAllAsync()` (file 02) và in kết quả lên màn hình,
+Scene `Boot` làm đúng việc đó: khi scene mở, nó gọi `LevelLoader.LoadAllAsync()` ([file 02](02_level_loader.md)) và in kết quả lên màn hình,
 ví dụ "Loaded 5 levels" kèm tên từng màn, hoặc danh sách lỗi màu đỏ. Đi kèm là cài đặt build WebGL để đưa lên itch.io.
 Làm việc này sớm giúp phát hiện lỗi chỉ có trên web (đường dẫn, nén file, font) khi code còn ít.
 
@@ -89,7 +92,7 @@ Lựa chọn bị loại: TextMeshPro. Đẹp hơn nhưng phải import gói TMP
 - Trên WebGL, `Application.streamingAssetsPath` là một **địa chỉ web** (`https://.../StreamingAssets`), không phải thư mục trên ổ đĩa.
   `File.ReadAllText` không chạy được; phải tải qua HTTP bằng `UnityWebRequest`.
 - Trình duyệt **không liệt kê được thư mục** trên máy chủ, chỉ tải được file khi biết tên. Vì vậy cần `index.json` liệt kê tên các file màn;
-  file này do `LevelIndexGenerator` sinh ngay trước khi build (file 03). Trong bản build đã kiểm có đủ
+  file này do `LevelIndexGenerator` sinh ngay trước khi build ([file 03](03_level_index_generator.md)). Trong bản build đã kiểm có đủ
   `Build/WebGL/StreamingAssets/Levels/index.json` và `level_01.json` … `level_05.json`.
 
 ### Cài đặt build: nén "Disabled" trong profile Web
@@ -120,20 +123,20 @@ Không ai sửa tay, reviewer đã xem và không có thay đổi hành vi. Tác
 5. `LoadAllAsync` → `GetUrl("index.json")`: đường dẫn đã có `://` nên giữ nguyên, ra `http://127.0.0.1:8765/StreamingAssets/Levels/index.json`.
    `GET` file đó, đọc được 5 tên file.
 6. Gửi cùng lúc 5 request `GET .../level_01.json` … `level_05.json`, rồi chờ lần lượt.
-7. Mỗi file: `JsonUtility.FromJson<LevelData>` → `Validate()` (có bước bóc lớp) → không lỗi → thêm vào danh sách.
-   Ví dụ `level_01.json`: id 1, tên "First Steps", 6 xe, red 3 xe, blue 3 xe (chi tiết ở file 02).
+7. Mỗi file: `JsonUtility.FromJson<LevelData>` → `Validate()` → không lỗi → thêm vào danh sách.
+   Ví dụ `level_01.json`: id 1, tên "First Steps", 12 xe, red 6 xe, blue 6 xe (chi tiết ở file 02).
 8. `Describe(result)` cho chuỗi:
 
 ```
 Loaded 5 levels
   1. First Steps
-  2. Cars Block Cars
-  3. Obstacles
-  4. Long Chains
+  2. Inside Out
+  3. Two Gates
+  4. Hidden Cars
   5. Packed Lot
 ```
 
-Không có lỗi nên không có phần chữ đỏ.
+Không có lỗi nên không có phần chữ đỏ. (Tên màn ở đây là của dữ liệu hiện tại, suy từ code; các lần kiểm scene Boot bên dưới dùng bộ màn cũ.)
 
 **Cách đã kiểm thử bản build:**
 - Không mở `index.html` bằng cách nhấp đúp: địa chỉ `file://` bị trình duyệt chặn tải file (fetch) và WebAssembly.
@@ -142,9 +145,9 @@ Không có lỗi nên không có phần chữ đỏ.
   Lần đầu dùng `--virtual-time-budget` thì chỉ chụp được màn loading: thời gian ảo trôi nhanh nhưng không chờ trình duyệt biên dịch WebAssembly xong.
 - Kết quả: màn hình hiện dòng báo nạp đủ 5 màn cùng 5 tên màn, Console không có exception.
   (Lần kiểm đầu làm ở `8aee0d2`, lúc chữ còn là tiếng Việt và bị mất chữ có dấu chồng. Sau khi đổi sang tiếng Anh (`a11a684`), bản WebGL được build lại và kiểm lại
-  cũng bằng server cục bộ + Edge headless: hiện "Loaded 5 levels" cùng 5 tên màn tiếng Anh, đủ nét chữ, không có exception.)
+  cũng bằng server cục bộ + Edge headless: hiện "Loaded 5 levels" cùng 5 tên màn tiếng Anh, đủ nét chữ, không có exception. Cả hai lần đều trước luật lưới + garage.)
 
-**Mẹo cho buổi phỏng vấn: build lại và chạy thử trong khoảng 2 phút**
+**Mẹo cho buổi phỏng vấn: build lại và chạy thử**
 1. Mở `File > Build Profiles`, chọn `Web` (đã là profile đang dùng), bấm **Build**, chọn thư mục `Build/WebGL` (ghi đè).
    `LevelIndexGenerator` tự chạy trước khi build; nếu có màn hỏng hoặc file sai tên thì build dừng và Console nói rõ lý do.
    Lần build sau thường nhanh hơn lần đầu, nhưng vẫn nên build sẵn một bản trước buổi phỏng vấn.

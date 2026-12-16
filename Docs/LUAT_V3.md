@@ -1,6 +1,6 @@
 # Luật v3: lưới có tường + garage
 
-Ngày 16/12/2026. Thay luật mũi tên (bản `v1-arrow-rules`) và bản nháp luật làn (v2, chưa từng được code).
+Ngày 16/12/2026. Thay luật mũi tên (bản cuối của luật cũ: commit `d41d3ae`) và bản nháp luật làn (v2, chưa từng được code).
 Chỉ học luật của game gốc "Car Match - Traffic Puzzle"; hình, màn chơi, tên màn và code đều tự làm.
 
 ## 1. Căn cứ: video Minh tự quay màn 8 của game gốc
