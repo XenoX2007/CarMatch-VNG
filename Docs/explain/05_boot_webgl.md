@@ -2,23 +2,27 @@
 
 File:
 - `Assets/Scripts/Game/BootScreen.cs`
-- `Assets/Scenes/Boot.unity` (scene duy nhất trong bản build)
-- `ProjectSettings/EditorBuildSettings.asset` (danh sách scene build: chỉ còn `Boot.unity`)
+- `Assets/Scenes/Boot.unity` (scene kiểm tra nạp dữ liệu; từ `7df3e0a` không còn nằm trong bản build)
+- `ProjectSettings/EditorBuildSettings.asset` (danh sách scene build: `Game.unity` bật, `Boot.unity` tắt)
 - `Assets/Settings/Build Profiles/Web.asset` (profile build Web: `webGLCompressionFormat: 2`)
 
 Commit: `8aee0d2` (BootScreen, scene Boot, cài đặt build), `b3ad9f8` (các file settings Unity tự ghi lại sau khi build, không sửa tay),
-`a11a684` (đổi mọi chữ trong game sang tiếng Anh: UI, tên màn, thông báo lỗi).
+`a11a684` (đổi mọi chữ trong game sang tiếng Anh: UI, tên màn, thông báo lỗi),
+`7df3e0a` (scene build đổi từ Boot sang Game).
+
+> **Hiện nay:** bản build mở thẳng scene `Game` (file 06). `Boot` được giữ lại để kiểm tra riêng việc nạp dữ liệu: mở `Boot.unity` trong Editor rồi bấm Play.
+> Phần nói về `BootScreen` dưới đây vẫn đúng với code; sơ đồ và ví dụ khởi động trên web mô tả lúc Boot còn là scene build (trước `7df3e0a`).
 
 ## 1. Mục đích
 
 Trước khi làm giao diện chơi thật, cần chắc chắn một điều dễ hỏng nhất trên web: **bản WebGL có đọc được các file màn trong StreamingAssets không**.
-Scene `Boot` làm đúng việc đó: khi game mở, nó gọi `LevelLoader.LoadAllAsync()` (file 02) và in kết quả lên màn hình,
+Scene `Boot` làm đúng việc đó: khi scene mở, nó gọi `LevelLoader.LoadAllAsync()` (file 02) và in kết quả lên màn hình,
 ví dụ "Loaded 5 levels" kèm tên từng màn, hoặc danh sách lỗi màu đỏ. Đi kèm là cài đặt build WebGL để đưa lên itch.io.
 Làm việc này sớm giúp phát hiện lỗi chỉ có trên web (đường dẫn, nén file, font) khi code còn ít.
 
 ## 2. Luồng chạy
 
-Từ lúc người chơi mở trang game tới lúc thấy chữ trên màn hình:
+Từ lúc mở trang tới lúc thấy chữ trên màn hình (bản build có Boot là scene đầu). Với bản hiện nay, các bước tải giống hệt, chỉ khác là scene `Game` được nạp và `GameController.Start()` gọi `LoadAllAsync`:
 
 ```mermaid
 sequenceDiagram
@@ -76,7 +80,7 @@ Scene được tạo bằng một đoạn script chạy trong Editor (qua lệnh
 - `StatusText`: `UI.Text` dùng font có sẵn **`LegacyRuntime.ttf`**, cỡ 48, chữ trắng, rich text bật, giãn kín Canvas và chừa lề 80 px mỗi bên.
 - Đối tượng `Boot` gắn `BootScreen`; trường `statusText` được gán bằng `SerializedObject` (cách Editor ghi giá trị vào trường private có `[SerializeField]`).
 - Trước khi tạo scene mới, script kiểm tra scene đang mở có thay đổi chưa lưu không, để không làm mất việc của người dùng.
-- `EditorBuildSettings.asset`: `Boot.unity` là scene duy nhất được build.
+- `EditorBuildSettings.asset`: lúc làm việc này `Boot.unity` là scene duy nhất được build. Từ `7df3e0a`, `Game.unity` được bật còn `Boot.unity` vẫn trong danh sách nhưng tắt (`enabled: 0`).
 
 Lựa chọn bị loại: TextMeshPro. Đẹp hơn nhưng phải import gói TMP Essentials và tạo font asset; với một màn hình kiểm tra thì `UI.Text` đủ.
 (Font mặc định của `UI.Text` thiếu chữ tiếng Việt có dấu chồng trên WebGL; cách xử lý đã chọn là đổi mọi chữ trong game sang tiếng Anh, xem mục 5.)
@@ -95,8 +99,8 @@ Lựa chọn bị loại: TextMeshPro. Đẹp hơn nhưng phải import gói TMP
 - **Vì sao Disabled cho itch.io**: file nén Brotli/Gzip chỉ chạy nếu máy chủ gửi kèm header `Content-Encoding` đúng. Nếu không, có hai cách:
   bật **Decompression Fallback** (Unity tự giải nén bằng JavaScript: loader nặng hơn, và khởi động chậm hơn vì giải nén chạy trên JS),
   hoặc tắt nén. Chọn tắt nén vì chắc chắn chạy ở mọi máy chủ, không phụ thuộc cấu hình server.
-- **Đánh đổi**: file tải về lớn hơn. Bản build hiện tại: `WebGL.wasm` khoảng 41 MB, `WebGL.data` khoảng 8,9 MB,
-  `framework.js` khoảng 0,36 MB. Lần sau mở lại thì nhanh hơn vì `webGLDataCaching: 1` (trình duyệt lưu dữ liệu vào bộ nhớ đệm).
+- **Đánh đổi**: file tải về lớn hơn. Bản build hiện tại: `WebGL.wasm` khoảng 41 MB, `WebGL.data` khoảng 9 MB,
+  `framework.js` khoảng 0,4 MB. Lần sau mở lại thì nhanh hơn vì `webGLDataCaching: 1` (trình duyệt lưu dữ liệu vào bộ nhớ đệm).
 - Bản build không phải bản Development (`m_Development: 0`), có `stripEngineCode: 1`.
 - Thư mục `Build/` nằm trong `.gitignore` (`/[Bb]uild/`), không lên git. Bản build chỉ có trên máy đã build.
 
@@ -107,8 +111,10 @@ Không ai sửa tay, reviewer đã xem và không có thay đổi hành vi. Tác
 
 ## 4. Ví dụ chạy tay (bản WebGL, server cục bộ)
 
+Đây là bản build có Boot là scene đầu. Với bản hiện nay, từ bước 3 trở đi scene là `Game`: nạp dữ liệu y như vậy, nhưng kết quả là màn 1 hiện ra chơi được (file 06), không phải danh sách chữ.
+
 1. Trình duyệt mở `http://127.0.0.1:8765/index.html`. Trang này (template Default) tải `Build/WebGL.loader.js`.
-2. `loader.js` tải `WebGL.framework.js`, `WebGL.data` (khoảng 8,9 MB: scene, asset) và `WebGL.wasm` (khoảng 41 MB: mã game đã biên dịch). Thanh tiến trình chạy.
+2. `loader.js` tải `WebGL.framework.js`, `WebGL.data` (khoảng 9 MB: scene, asset) và `WebGL.wasm` (khoảng 41 MB: mã game đã biên dịch). Thanh tiến trình chạy.
 3. Trình duyệt biên dịch WebAssembly, Unity khởi động, nạp scene đầu tiên trong danh sách build: `Boot`.
 4. `BootScreen.Start()` → màn hình hiện "Loading levels...".
 5. `LoadAllAsync` → `GetUrl("index.json")`: đường dẫn đã có `://` nên giữ nguyên, ra `http://127.0.0.1:8765/StreamingAssets/Levels/index.json`.

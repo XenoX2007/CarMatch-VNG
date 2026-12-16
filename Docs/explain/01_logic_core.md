@@ -8,12 +8,12 @@ Commit: `8a3a48f` (viết lần đầu), `493c3e6` (sửa sau review: `GridBoard
 Đây là "bộ não" của game, viết bằng C# thuần, không dùng gì của Unity. Nó trả lời ba câu hỏi:
 xe này chạm vào thì có chạy ra được không (và nếu không thì bị cái gì chặn), xe ra rồi thì xếp
 vào thanh chờ ở chỗ nào và có ghép được 3 xe cùng màu không, và ván đang thắng, thua hay chơi tiếp.
-Phần hình ảnh và animation sau này chỉ việc hỏi bộ não này rồi vẽ theo.
+Phần hình ảnh và animation (file 06) chỉ việc hỏi bộ não này rồi vẽ theo.
 
 ## 2. Luồng chạy
 
-Lưu ý: lớp điều phối ván chơi (dự kiến tên `GameSession`/`GameManager`) **chưa được viết**.
-Sơ đồ dưới là cách các lớp lõi được thiết kế để gọi nhau khi lớp đó có mặt.
+Lớp điều phối một ván là `GameSession` (file 04); phần nhận chạm và vẽ hình là `GameController`, `BoardView` (file 06).
+Sơ đồ dưới tập trung vào cách các lớp lõi gọi nhau.
 
 Khi vào màn:
 
@@ -27,7 +27,7 @@ Khi người chơi chạm một xe:
 ```mermaid
 sequenceDiagram
     participant P as Người chơi
-    participant S as GameSession (chưa viết)
+    participant S as GameSession
     participant B as GridBoard
     participant H as HoldingBar
     P->>S: chạm vào xe
@@ -40,13 +40,13 @@ sequenceDiagram
         B-->>S: ExitCheck (Path tới mép), xe đã bị gỡ khỏi bãi
         S->>H: Add(car)
         H-->>S: HoldingAddResult (InsertIndex, Matched, IsFullAfter)
-        S->>S: IsFullAfter? -> thua
-        S->>B: IsEmpty? -> thắng
-        S->>B: IsDeadlocked? -> thua
+        S->>S: bãi trống và thanh trống? -> thắng
+        S->>H: IsFull? -> thua (BarFull)
+        S->>B: IsDeadlocked? -> thua (NoMoves)
     end
 ```
 
-Thứ tự kiểm tra kết quả nên là: thanh đầy (thua) → bãi trống (thắng) → bãi kẹt (thua).
+`GameSession.EvaluateEnd` xét theo thứ tự: bãi và thanh đều trống (thắng) → thanh đầy (thua) → bãi kẹt (thua). Chi tiết ở file 04.
 
 ## 3. Nguyên lý từng lớp
 

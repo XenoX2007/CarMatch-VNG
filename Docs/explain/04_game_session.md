@@ -3,10 +3,10 @@
 File:
 - `Assets/Scripts/Core/GameSession.cs` (lớp `GameSession`, `TapResult`, các enum `GameState`, `LoseReason`, `TapOutcome`)
 - `Assets/Scripts/Core/GridBoard.cs`: thêm hàm `GetCar(id)`
-- `Assets/Tests/EditMode/CarMatch.Core.Tests.asmdef`, `GameSessionTests.cs` (22 test), `LevelDataTests.cs` (8 test)
+- `Assets/Tests/EditMode/CarMatch.Core.Tests.asmdef`, `GameSessionTests.cs` (22 test), `LevelDataTests.cs` (9 test)
 - `Assets/Scripts/Core/LevelData.cs`: thêm bước "bóc lớp" trong `Validate()`
 
-Commit: `a762df7` (GameSession, GetCar, 22 test), `4f05e01` (bóc lớp trong `Validate`, comment trong GameSession, `LevelDataTests.cs`), `a11a684` (đổi thông báo sang tiếng Anh, không đổi luật).
+Commit: `a762df7` (GameSession, GetCar, 22 test), `4f05e01` (bóc lớp trong `Validate`, comment trong GameSession, `LevelDataTests.cs`), `a11a684` (đổi thông báo sang tiếng Anh, không đổi luật), `7df3e0a` (thêm test tên màu, đếm thành 31 test).
 
 ## 1. Mục đích
 
@@ -14,7 +14,7 @@ File 01 có các "viên gạch" (bãi xe, thanh chờ) nhưng chưa có ai nói 
 `GameSession` là lớp điều phối một ván: nhận một lần chạm (`Tap(carId)`), cho xe ra, đưa vào thanh chờ, xét thắng/thua, rồi trả về
 một `TapResult` chứa **đủ mọi dữ liệu** để phần hình ảnh diễn lại lần chạm đó (xe chạy ra hay húc rồi lùi, bay vào ô nào của thanh, có ghép 3 không,
 có hiện màn thắng/thua không). Nó vẫn là C# thuần trong `CarMatch.Core`, nên test được bằng NUnit mà không cần mở scene.
-Kèm theo là 30 test tự động: 22 test cho `GameSession` (so từng bước với `SolverRules`, một bản viết lại luật theo solver nằm trong file test) và 8 test `LevelDataTests` kiểm `Validate()`.
+Kèm theo là 31 test tự động: 22 test cho `GameSession` (so từng bước với `SolverRules`, một bản viết lại luật theo solver nằm trong file test) và 9 test `LevelDataTests` kiểm dữ liệu màn, chủ yếu là `Validate()`.
 
 ## 2. Luồng chạy
 
@@ -23,7 +23,7 @@ Khi vào màn (hoặc bấm chơi lại):
 1. `new GameSession(levelData)` → gọi `Restart()`.
 2. `Restart()`: `Level.CreateBoard()` (bãi mới), `Level.CreateHoldingBar()` (thanh trống), `State = Playing`, `MoveCount = 0`, rồi `EvaluateEnd()`.
 
-Khi người chơi chạm một xe (phần hình ảnh chưa viết; nó sẽ đổi chỗ chạm thành Id xe rồi gọi `Tap`):
+Khi người chơi chạm một xe (`GameController` đổi chỗ chạm thành Id xe rồi gọi `Tap`, xem file 06):
 
 ```mermaid
 flowchart TD
@@ -51,8 +51,8 @@ flowchart TD
 ### Ba enum
 - `GameState`: `Playing`, `Won`, `Lost`.
 - `LoseReason`: `None`, `BarFull` (thanh vẫn đầy sau khi đã xoá bộ ba), `NoMoves` (còn xe mà không xe nào ra được, hoặc bãi trống mà thanh còn xe lẻ).
-  Tách hai lý do để màn thua hiện câu khác nhau (ví dụ "Bar full" và "No moves left"; chữ trong game là tiếng Anh).
-- `TapOutcome`: `Ignored`, `InvalidCar`, `Blocked`, `Exited`. Phần hình ảnh chỉ cần `switch` trên giá trị này để chọn animation.
+  Tách hai lý do để màn thua hiện câu khác nhau ("The holding bar is full." và "No car can move.", do `GameController` chọn).
+- `TapOutcome`: `Ignored`, `InvalidCar`, `Blocked`, `Exited`. Phần hình ảnh (`BoardView.Play`) chỉ cần xem giá trị này để chọn animation.
 
 ### `TapResult`: gói dữ liệu cho animation
 | Trường | Dùng để làm gì |
@@ -71,7 +71,8 @@ làm logic phụ thuộc Unity và khó test.
 
 `EndedGame` chỉ `true` ở **đúng lần chạm** làm ván kết thúc. Các lần chạm sau đó là `Ignored`, `EndedGame = false`, nên màn thắng/thua không hiện hai lần.
 Ngoại lệ: nếu màn bị `Lost` ngay trong `Restart()` (chỉ có thể với dữ liệu chưa kiểm) thì không có lần chạm nào mang `EndedGame = true`,
-nên phần giao diện phải tự đọc `session.State` sau khi tạo session hoặc gọi `Restart()`.
+nên giao diện muốn xử lý trường hợp đó thì phải tự đọc `session.State` sau khi tạo session.
+`GameController` hiện không làm việc này, vì mọi màn nó nhận đều đã qua `Validate()` nên không thể kẹt ngay từ đầu.
 
 ### `Tap(carId)`: thứ tự từng bước và lý do
 1. **Ván đã xong → `Ignored`.** Người chơi bấm thêm trong lúc màn thắng đang hiện thì không có gì xảy ra.
@@ -123,7 +124,7 @@ Nếu còn sót xe thì báo lỗi `Level {id}: N car(s) can never exit (blocked
   Nói cho chính xác: `Free` và `BarCount` chép theo solver; điều kiện thắng/thua trong `Expected()` theo quy ước của `GameSession` (thắng đòi thanh trống).
   Với màn có mỗi màu bội số của 3 thì trùng với solver. Test so với `SolverRules`, không chạy file `.py`.
 
-Các nhóm test (tổng 30, chạy trong Test Runner: 30 qua):
+Các nhóm test (tổng 31, chạy trong Test Runner: 31 qua):
 
 | Nhóm | Test | Số test |
 |------|------|---------|
@@ -133,7 +134,7 @@ Các nhóm test (tổng 30, chạy trong Test Runner: 30 qua):
 | Dữ liệu animation của level_01 | `Level01_BlockedCar_ReturnsPathAndBlocker`, `Level01_ThirdRed_ReturnsMatchData` | 2 |
 | Chạm sau khi thắng/thua không đổi gì | `TapAfterWin_ChangesNothing`, `TapAfterLoss_ChangesNothing` | 2 |
 | Restart về đúng trạng thái đầu, rồi vẫn thắng được | `Restart_ReturnsToInitialState` × 5 | 5 |
-| `Validate()`: 5 màn thật hợp lệ; xe bị vật cản chắn và hai xe đối đầu bị loại; chuỗi xe chặn nhau vẫn được nhận | `LevelDataTests` | 8 |
+| `Validate()`: 5 màn thật hợp lệ; xe bị vật cản chắn và hai xe đối đầu bị loại; chuỗi xe chặn nhau vẫn được nhận; "Red", " red", "red" là một màu và ghép được | `LevelDataTests` | 9 |
 
 Lựa chọn bị loại: chỉ chơi thử bằng tay trong Unity. Chậm, không lặp lại được, và không thể chơi 1000 ván sau mỗi lần sửa code.
 
@@ -202,7 +203,7 @@ Sau lần chạm cuối, thanh có 5/5 xe, không có màu nào đủ 3 → `Bar
 
 **Mutation check (chứng minh test bắt được lỗi thật):** agent chính cố ý sửa `else if (Bar.IsFull)` thành `else if (false && Bar.IsFull)`
 (tức là tắt luật thua vì thanh đầy) rồi chạy test: 6 trên 22 test `GameSessionTests` báo đỏ. Sau đó khôi phục lại code đúng.
-Nếu sửa sai luật mà không test nào đỏ, nghĩa là bộ test vô dụng ở chỗ đó. Lúc làm thử này `LevelDataTests` chưa có, nên con số là trên 22 chứ không phải 30.
+Nếu sửa sai luật mà không test nào đỏ, nghĩa là bộ test vô dụng ở chỗ đó. Lúc làm thử này `LevelDataTests` chưa có, nên con số là trên 22 chứ không phải 31.
 
 **Câu chuyện "màn hợp lệ thì không thể kẹt" (hay để kể khi phỏng vấn):** lúc đầu agent chính cho rằng màn đã qua `Validate()` thì không thể kẹt, nên
 `NoMoves` chỉ là chuyện của dữ liệu xấu. Reviewer chỉ ra `Validate()` lúc đó chỉ kiểm vị trí và số xe mỗi màu, không kiểm xe bị vật cản chắn hay hai xe đối đầu.
@@ -216,7 +217,7 @@ Mẹo: xoá file `.meta` của file test rồi Refresh (Ctrl+R) để Unity impo
 ## 6. Câu hỏi phỏng vấn có thể gặp
 
 1. **Vì sao tách `GameSession` ra khỏi MonoBehaviour?**
-   Gợi ý: logic thắng/thua test được bằng NUnit trong vài giây (30 test, 1000 ván chạm bừa) mà không cần scene; phần hình ảnh chỉ đọc `TapResult` để làm animation.
+   Gợi ý: logic thắng/thua test được bằng NUnit trong vài giây (31 test, 1000 ván chạm bừa) mà không cần scene; phần hình ảnh chỉ đọc `TapResult` để làm animation.
    Đổi giao diện (2D sang 3D) không đụng tới luật chơi.
 
 2. **Tại sao `EvaluateEnd` xét thắng trước, rồi thanh đầy, rồi hết nước?**
@@ -227,7 +228,7 @@ Mẹo: xoá file `.meta` của file test rồi Refresh (Ctrl+R) để Unity impo
    Gợi ý: trong file test có `SolverRules`, viết lại luật bằng bitmask, độc lập với `GridBoard`/`HoldingBar`: `Free` và `BarCount` chép theo solver,
    còn điều kiện thắng theo quy ước của `GameSession` (thắng đòi thanh trống), trùng với solver khi mỗi màu bội số của 3. Trên 5 màn thật, chạy 200 ván chạm bừa
    mỗi màn và so từng bước với `SolverRules` (test không chạy file `.py`). Thêm: lời giải solver in ra cho 5 màn đều thắng trong `GameSession`.
-   Nói rõ: 22 test là của `GameSession`, 8 test còn lại kiểm `Validate()`.
+   Nói rõ: 22 test là của `GameSession`, 9 test còn lại kiểm dữ liệu màn (chủ yếu là `Validate()`). Cả 31 đều là test của Core, không test phần hình.
    Thêm mutation check: tắt luật thanh đầy thì 6 test đỏ, nghĩa là test thật sự bắt được lỗi.
 
 4. **Có thể thua vì `NoMoves` ở màn thật không?**
