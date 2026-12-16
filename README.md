@@ -66,4 +66,4 @@ Mỗi lần chạm lấy đúng 1 xe nên số bước để thắng luôn bằn
   Với bản web đã build thì thả file vào `StreamingAssets/Levels` và tự thêm tên file vào `index.json`.
 - Code: `Assets/Scripts/Core` là luật (C# thuần), `Assets/Scripts/Game` là hiển thị, âm thanh và nạp màn. Giải thích chi tiết ở [Docs/explain](Docs/explain).
 
-**Tài nguyên:** không dùng hình, âm thanh, code hay màn chơi của game gốc. Chữ dùng font có sẵn của Unity.
+**Tài nguyên:** không dùng hình, âm thanh, code hay màn chơi của game gốc. Hình và âm thanh tạo bằng code. Font [Fredoka](https://github.com/hafontia/Fredoka-One) theo giấy phép SIL OFL 1.1 ([OFL.txt](Assets/Fonts/Fredoka/OFL.txt)).

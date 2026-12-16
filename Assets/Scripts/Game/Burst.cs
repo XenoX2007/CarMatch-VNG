@@ -8,7 +8,7 @@ namespace CarMatch.Game
     {
         private const int Order = 30; // trên mọi xe
 
-        private readonly List<(Transform piece, Vector2 velocity, float spin)> _pieces = new List<(Transform, Vector2, float)>();
+        private readonly List<(Transform piece, Vector2 velocity, float spin, Vector3 scale)> _pieces = new List<(Transform, Vector2, float, Vector3)>();
         private float _seconds;
         private float _gravity;
         private float _age;
@@ -28,7 +28,7 @@ namespace CarMatch.Game
                 // Chia đều quanh vòng tròn rồi lệch ngẫu nhiên một chút, để chùm không bị dồn về một phía.
                 float angle = (i + Random.value) / count * Mathf.PI * 2f;
                 var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                burst._pieces.Add((piece, direction * (speed * Random.Range(0.4f, 1f)), Random.Range(-540f, 540f)));
+                burst._pieces.Add((piece, direction * (speed * Random.Range(0.4f, 1f)), Random.Range(-540f, 540f), piece.localScale));
             }
         }
 
@@ -41,15 +41,15 @@ namespace CarMatch.Game
                 Destroy(gameObject);
                 return;
             }
-            foreach (var (piece, velocity, spin) in _pieces)
+            foreach (var (piece, velocity, spin, _) in _pieces)
             {
                 piece.localPosition = velocity * _age + Vector2.down * (0.5f * _gravity * _age * _age);
                 piece.localRotation = Quaternion.Euler(0f, 0f, spin * _age);
             }
             // Mảnh nhỏ dần ở nửa sau. Thu cả chùm sẽ kéo mảnh về tâm, nên thu từng mảnh.
             if (t > 0.5f)
-                foreach (var (piece, _, _) in _pieces)
-                    piece.localScale = Vector3.one * (ShapeSprites.SmallBoxScale * (1f - t) * 2f);
+                foreach (var (piece, _, _, scale) in _pieces)
+                    piece.localScale = scale * ((1f - t) * 2f);
         }
     }
 }

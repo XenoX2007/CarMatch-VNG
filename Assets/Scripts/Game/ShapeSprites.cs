@@ -1,55 +1,91 @@
 using System;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace CarMatch.Game
 {
+    /// <summary>Hình nhỏ trên các nút.</summary>
+    public enum Icon { Menu, Restart, Sound, SoundOff, Close, Check }
+
     /// <summary>
-    /// Các hình của game, tự vẽ bằng code nên không cần file ảnh: ô vuông bo góc và 6 ký hiệu trên nóc xe.
+    /// Các hình của game, tự vẽ bằng code nên không cần file ảnh: một hình tròn, 6 ký hiệu trên nóc xe và icon của nút.
+    /// Hình tròn cắt 9 mảnh ra được mọi khối bo góc: 4 góc là 4 phần tư hình tròn, phần giữa kéo dài bao nhiêu cũng được.
+    /// Bán kính góc bằng nửa cạnh thì thành viên thuốc.
     /// Không giữ trong biến static: bấm Play không nạp lại domain, texture tĩnh sẽ thành tham chiếu chết ở lần Play sau.
     /// GameController tạo một bộ và gọi Dispose khi thoát.
     /// </summary>
     public sealed class ShapeSprites : IDisposable
     {
-        private const int Size = 64;
-        private const float CornerPixels = 20f;
-        /// <summary>Ô nhỏ được vẽ to gấp 4 rồi thu lại, xem AddBox.</summary>
-        public const float SmallBoxScale = 0.25f;
+        private const int RoundSize = 128;
+        private const int IconSize = 64;
+        private const int RoundBorder = RoundSize / 2 - 1; // chừa 2 pixel giữa để kéo dài
 
-        private const float BoxPixelsPerUnit = 125f; // 20 px / 125 = góc bo 0.16 ô
+        /// <summary>Môi lệch xuống bao nhiêu ô so với thân.</summary>
+        public const float LipDrop = 0.06f;
 
         private readonly Material _material;
-        private readonly Sprite _roundedBox; // cắt 9 mảnh: kéo dài bao nhiêu thì góc vẫn tròn đều
+        private readonly Sprite _round;
         private readonly Sprite[] _symbols = new Sprite[Enum.GetValues(typeof(CarSymbol)).Length];
+        private readonly Sprite[] _icons = new Sprite[Enum.GetValues(typeof(Icon)).Length];
 
         public ShapeSprites(Material material)
         {
             _material = material;
-            _roundedBox = Create("RoundedBox", BoxPixelsPerUnit, Vector4.one * (CornerPixels + 2f), RoundedBoxAlpha);
+            // RoundBorder pixel = 1 đơn vị: ở cỡ gốc, góc bo đúng 1 đơn vị (xem AddRound).
+            _round = Create("Round", RoundSize, RoundBorder, Vector4.one * RoundBorder,
+                (x, y) => RoundSize / 2f - 0.5f - new Vector2(x, y).magnitude);
             for (int i = 0; i < _symbols.Length; i++)
             {
                 var symbol = (CarSymbol)i;
-                _symbols[i] = Create(symbol.ToString(), Size, Vector4.zero, (x, y) => SymbolAlpha(symbol, x, y));
+                _symbols[i] = Create(symbol.ToString(), IconSize, IconSize, Vector4.zero, (x, y) => SymbolAlpha(symbol, x, y));
+            }
+            for (int i = 0; i < _icons.Length; i++)
+            {
+                var icon = (Icon)i;
+                _icons[i] = Create(icon.ToString(), IconSize, IconSize, Vector4.zero, (x, y) => IconAlpha(icon, x, y));
             }
         }
 
         public void Dispose()
         {
-            Release(_roundedBox);
+            Release(_round);
             foreach (var symbol in _symbols) Release(symbol);
+            foreach (var icon in _icons) Release(icon);
         }
 
         // ------------------------------------------------------------- thêm hình vào scene
 
-        /// <summary>Thêm một ô vuông bo góc làm con của parent.</summary>
-        public SpriteRenderer AddBox(Transform parent, string name, Vector2 localPosition, float width, float height, Color color, int order)
+        /// <summary>Thêm một khối bo góc làm con của parent.</summary>
+        /// <param name="radius">Bán kính góc, đơn vị ô. Lớn hơn nửa cạnh ngắn thì thành viên thuốc (hoặc hình tròn).</param>
+        public SpriteRenderer AddRound(Transform parent, string name, Vector2 localPosition, float width, float height, float radius, Color color, int order)
         {
-            // Ô 9 mảnh không nhỏ hơn 2 góc bo được, nên mảnh nhỏ thì vẽ ở cỡ gấp 4 rồi thu lại.
-            float shrink = Mathf.Min(width, height) < 0.4f ? SmallBoxScale : 1f;
-            var part = Add(parent, name, _roundedBox, localPosition, color, order);
+            // Góc của sprite 9 mảnh luôn rộng 1 đơn vị, nên muốn góc rộng radius thì thu cả hình lại radius lần
+            // và tăng size lên bấy nhiêu để cỡ cuối cùng vẫn là width x height.
+            radius = Mathf.Min(radius, Mathf.Min(width, height) / 2f);
+            var part = Add(parent, name, _round, localPosition, color, order);
             part.drawMode = SpriteDrawMode.Sliced;
-            part.size = new Vector2(width, height) / shrink;
-            part.transform.localScale = Vector3.one * shrink;
+            part.size = new Vector2(width, height) / radius;
+            part.transform.localScale = Vector3.one * radius;
             return part;
+        }
+
+        /// <summary>Khối góc bo 0,16 ô của giao diện cũ; bãi xe chuyển hết sang AddBubble thì bỏ.</summary>
+        public SpriteRenderer AddBox(Transform parent, string name, Vector2 localPosition, float width, float height, Color color, int order) =>
+            AddRound(parent, name, localPosition, width, height, 0.16f, color, order);
+
+        /// <summary>
+        /// Một khối "phồng" = môi + thân + bóng: môi là bản đậm hơn lệch xuống dưới, bóng là vệt sáng ở góc trên trái.
+        /// Dùng 3 lớp vẽ liên tiếp từ order. Trả về từng phần để đổi màu sau này.
+        /// </summary>
+        public (SpriteRenderer lip, SpriteRenderer body, SpriteRenderer gloss) AddBubble(Transform parent, string name, Vector2 localPosition,
+            float width, float height, float radius, BubbleColors colors, int order)
+        {
+            var lip = AddRound(parent, name + " Lip", localPosition + Vector2.down * LipDrop, width, height, radius, colors.Lip, order);
+            var body = AddRound(parent, name, localPosition, width, height, radius, colors.Body, order + 1);
+            var size = new Vector2(width * 0.44f, height * 0.2f);
+            var corner = new Vector2(-width * 0.2f, height * 0.32f);
+            var gloss = AddRound(parent, name + " Gloss", localPosition + corner, size.x, size.y, size.y, BubbleTheme.Gloss, order + 2);
+            return (lip, body, gloss);
         }
 
         public SpriteRenderer AddSymbol(Transform parent, CarSymbol symbol, float size, Color color, int order)
@@ -58,6 +94,23 @@ namespace CarMatch.Game
             part.transform.localScale = Vector3.one * size;
             return part;
         }
+
+        // ------------------------------------------------------------- dùng cho uGUI
+
+        /// <summary>Biến Image thành khối bo góc.</summary>
+        /// <param name="radius">Bán kính góc, đơn vị canvas. Không được quá nửa cạnh ngắn.</param>
+        public void MakeRound(Image image, float radius)
+        {
+            image.sprite = _round;
+            image.type = Image.Type.Sliced;
+            // Bề rộng viền trên canvas = pixel viền * 100 / (pixelsPerUnit * multiplier); giải ra multiplier để viền = radius.
+            const float canvasPixelsPerUnit = 100f;
+            image.pixelsPerUnitMultiplier = canvasPixelsPerUnit / radius;
+        }
+
+        public Sprite GetSymbol(CarSymbol symbol) => _symbols[(int)symbol];
+
+        public Sprite GetIcon(Icon icon) => _icons[(int)icon];
 
         private SpriteRenderer Add(Transform parent, string name, Sprite sprite, Vector2 localPosition, Color color, int order)
         {
@@ -80,43 +133,31 @@ namespace CarMatch.Game
             UnityEngine.Object.Destroy(sprite);
         }
 
-        /// <param name="alphaAt">Số pixel từ điểm (x, y) vào tới rìa hình: dương là trong hình, âm là ngoài.</param>
-        private static Sprite Create(string name, float pixelsPerUnit, Vector4 border, Func<float, float, float> alphaAt)
+        /// <param name="alphaAt">Số pixel từ điểm (x, y) vào tới rìa hình: dương là trong hình, âm là ngoài. Gốc toạ độ ở tâm hình.</param>
+        private static Sprite Create(string name, int size, float pixelsPerUnit, Vector4 border, Func<float, float, float> alphaAt)
         {
-            var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, false)
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: true)
             {
                 name = name,
                 wrapMode = TextureWrapMode.Clamp,
-                filterMode = FilterMode.Bilinear
+                filterMode = FilterMode.Trilinear // hình to thu nhỏ nhiều lần (đèn xe) nhờ mipmap mà không bị răng cưa
             };
-            var pixels = new Color32[Size * Size];
-            for (int y = 0; y < Size; y++)
-                for (int x = 0; x < Size; x++)
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
                 {
                     // Alpha giảm dần trong 1 pixel ở rìa để cạnh không bị răng cưa.
-                    float alpha = Mathf.Clamp01(alphaAt(x + 0.5f, y + 0.5f) + 0.5f);
-                    pixels[y * Size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                    float alpha = Mathf.Clamp01(alphaAt(x + 0.5f - size / 2f, y + 0.5f - size / 2f) + 0.5f);
+                    pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
                 }
             texture.SetPixels32(pixels);
-            texture.Apply(updateMipmaps: false, makeNoLongerReadable: true);
-            return Sprite.Create(texture, new Rect(0, 0, Size, Size), Vector2.one * 0.5f, pixelsPerUnit, 0, SpriteMeshType.FullRect, border);
-        }
-
-        private static float RoundedBoxAlpha(float x, float y)
-        {
-            // Khoảng cách từ điểm tới phần lõi của hình; vượt bán kính góc là ra ngoài.
-            const float half = Size / 2f;
-            const float core = half - 1f - CornerPixels;
-            float dx = Mathf.Max(Mathf.Abs(x - half) - core, 0f);
-            float dy = Mathf.Max(Mathf.Abs(y - half) - core, 0f);
-            return CornerPixels - Mathf.Sqrt(dx * dx + dy * dy);
+            texture.Apply(updateMipmaps: true, makeNoLongerReadable: true);
+            return Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * 0.5f, pixelsPerUnit, 0, SpriteMeshType.FullRect, border);
         }
 
         private static float SymbolAlpha(CarSymbol symbol, float x, float y)
         {
-            // Đưa gốc toạ độ về tâm hình; mọi ký hiệu nằm trong bán kính 30 pixel.
-            x -= Size / 2f;
-            y -= Size / 2f;
+            // Mọi ký hiệu nằm trong bán kính 30 pixel.
             float ax = Mathf.Abs(x), ay = Mathf.Abs(y);
             switch (symbol)
             {
@@ -135,6 +176,44 @@ namespace CarMatch.Game
                     return edge.y * (point.x - tip.x) - edge.x * (point.y - tip.y);
                 default: return 26f - Mathf.Sqrt(x * x + y * y); // Circle
             }
+        }
+
+        private static float IconAlpha(Icon icon, float x, float y)
+        {
+            var p = new Vector2(x, y);
+            switch (icon)
+            {
+                case Icon.Menu: return Mathf.Max(Line(p, -20, 16, 20, 16), Line(p, -20, 0, 20, 0), Line(p, -20, -16, 20, -16));
+                case Icon.Close: return Mathf.Max(Line(p, -16, -16, 16, 16), Line(p, -16, 16, 16, -16));
+                case Icon.Check: return Mathf.Max(Line(p, -20, 0, -6, -14), Line(p, -6, -14, 20, 14));
+                case Icon.Restart:
+                    // Vòng tròn hở từ 5 tới 60 độ; đầu mũi tên nằm ở 60 độ và chỉ theo chiều kim đồng hồ.
+                    float degrees = Mathf.Atan2(y, x) * Mathf.Rad2Deg;
+                    float ring = degrees > 5f && degrees < 60f ? -1f : 4.5f - Mathf.Abs(p.magnitude - 19f);
+                    var outward = new Vector2(0.5f, 0.866f); // hướng 60 độ
+                    var forward = new Vector2(0.866f, -0.5f);
+                    float ahead = Vector2.Dot(p, forward);
+                    float aside = Mathf.Abs(Vector2.Dot(p, outward) - 19f);
+                    return Mathf.Max(ring, Mathf.Min(ahead + 1f, (12f - aside - ahead * 0.75f) * 0.8f));
+                default: // Sound, SoundOff: thân loa, rồi sóng âm hoặc dấu gạch
+                    float speaker = Mathf.Max(
+                        Mathf.Min(-14f - x, x + 26f, 9f - Mathf.Abs(y)),
+                        Mathf.Min(-x, x + 18f, (x + 30f) * 0.75f - Mathf.Abs(y)));
+                    if (icon == Icon.SoundOff) return Mathf.Max(speaker, Line(p, 10, -8, 26, 8), Line(p, 10, 8, 26, -8));
+                    if (x < 6f || Mathf.Abs(y) > x * 1.1f) return speaker;
+                    return Mathf.Max(speaker, 3f - Mathf.Abs(p.magnitude - 14f), 3f - Mathf.Abs(p.magnitude - 25f));
+            }
+        }
+
+        private const float Stroke = 5f; // nửa bề dày nét của icon
+
+        /// <summary>Một nét thẳng đầu tròn từ (ax, ay) tới (bx, by).</summary>
+        private static float Line(Vector2 p, float ax, float ay, float bx, float by)
+        {
+            var a = new Vector2(ax, ay);
+            var along = new Vector2(bx, by) - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, along) / along.sqrMagnitude);
+            return Stroke - (p - a - along * t).magnitude;
         }
     }
 }
