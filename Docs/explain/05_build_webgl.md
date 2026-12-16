@@ -10,7 +10,7 @@ File:
 > **Trạng thái bản build:** build xong lúc 13:09 ngày 16/12, 0 lỗi, 0 cảnh báo, 11,2 MB (bản trước đợt giảm dung lượng là 15,1 MB).
 >
 > Đã chơi thử bằng Edge headless qua server cục bộ, bằng chuột (khung game 1256x708) và chạm cảm ứng (390x844): thắng đủ 5 màn, có tiếng, Console sạch, nhớ tắt tiếng sau khi tải lại trang.
-> Chưa thử trên điện thoại thật, trên Safari/Firefox và trên itch.io.
+> Bản trên [itch.io](https://tuanminhaaa.itch.io/car-parking) cũng đã chơi thử theo cách này và thắng đủ 5 màn (mở thẳng file game trên máy chủ itch.io). Chưa thử trên điện thoại thật và trên Safari/Firefox.
 
 ## 1. Mục đích
 

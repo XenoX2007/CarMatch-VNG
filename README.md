@@ -4,7 +4,7 @@ Bài về nhà Builder: dựng lại cơ chế chính của **Car Match - Traffi
 
 ![Màn 4: Hidden Cars](Docs/screenshot.png)
 
-- **Chơi:** TODO link itch.io
+- **Chơi:** https://tuanminhaaa.itch.io/car-parking
 - **Nhật ký dùng AI:** [AI_LOG.md](AI_LOG.md)
 
 **Luật chơi:** chạm vào xe đang bật đèn để xe chạy ra đường và vào thanh chờ 7 chỗ. Đủ 3 xe cùng màu thì biến mất.
