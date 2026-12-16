@@ -12,14 +12,16 @@ File (đều trong `Assets/Scripts/Game/`):
 | `GarageView.cs` | Hình garage: cửa và số xe còn lại |
 | `HoldingBarView.cs` | Thanh chờ trên màn hình |
 | `Burst.cs` | Chùm mảnh nhỏ bắn ra khi ghép 3 và khi thắng |
-| `GameHud.cs` | Màn hình bắt đầu, tiêu đề, gợi ý, nút, bảng kết quả, bảng chọn màn |
-| `PressScale.cs` | Nút lún khi nhấn, nảy lại khi thả |
+| `GameHud.cs` | Màn hình bắt đầu, HUD, gợi ý, bảng kết quả, bảng chọn màn |
+| `BubbleUi.cs`, `BubbleButton.cs`, `BubbleTheme.cs` | Khối dựng sẵn, nút phồng và bảng màu của giao diện, xem [file 09](09_ui_bubble.md) |
+| `SkyBubbles.cs` | Bong bóng trôi phía sau bãi xe |
 | `GameSounds.cs` | Âm thanh, xem [file 08](08_am_thanh.md) |
 | `TapHint.cs` | Mũi tên nhún chỉ vào một xe, chỉ ở màn 1 |
-| `ShapeSprites.cs` | Vẽ ô bo góc và 6 ký hiệu bằng code (không có file ảnh) |
+| `ShapeSprites.cs` | Vẽ hình tròn, 6 ký hiệu và 6 icon bằng code (không có file ảnh) |
 | `CarPalette.cs` | Đổi tên màu thành màu hiển thị và ký hiệu trên nóc xe |
 
-Scene: `Assets/Scenes/Game.unity`. Viết lần đầu ở `7df3e0a`, đổi theo luật lưới + garage ở `33ec072`, thêm tween, âm thanh, hiệu ứng và màn hình bắt đầu ở `0935b7b`.
+Scene: `Assets/Scenes/Game.unity`. Viết lần đầu ở `7df3e0a`, đổi theo luật lưới + garage ở `33ec072`, thêm tween, âm thanh, hiệu ứng và màn hình bắt đầu ở `0935b7b`,
+hàng đợi trên đường ở `846210a`, giao diện Bubble ở `2e03dc8`, `d9d43d3`, `c8cb5fc`, `cb26845`. Hình dáng, màu và cách xếp HUD giải thích ở [file 09](09_ui_bubble.md); file này nói về điều khiển và chuyển động.
 Tên game là **Car Parking**, lấy từ `productName` trong build profile Web.
 
 ## 1. Mục đích
@@ -30,8 +32,8 @@ chơi lại và chọn màn. Nguyên tắc xuyên suốt: **lớp hiển thị k
 ## 2. Luồng chạy
 
 ### Khi mở game
-1. `GameHud.Awake()` gắn sự kiện cho các nút, ẩn tiêu đề và các bảng.
-2. `GameController.Start()` tạo `ShapeSprites` và `GameSounds`, nghe các nút và `TapArea`, hiện "Loading levels...".
+1. `GameController.Start()` tạo `ShapeSprites` và `GameSounds`.
+2. `hud.Build(...)` dựng mọi nút và bảng bằng code, đang ẩn; tạo `SkyBubbles`; nghe các nút và `TapArea`, hiện "Loading levels...".
 3. `await LevelLoader.LoadAllAsync(...)` ([file 02](02_level_loader.md)). Không có màn nào thì hiện "No playable levels."; file lỗi thì hiện lỗi, các màn khác vẫn chơi được.
 4. `hud.BuildLevelButtons(...)`, rồi `StartLevel(0)`: tạo `GameSession`, `BoardView`, mũi tên `TapHint` (chỉ màn đầu), chỉnh camera.
 5. `hud.ShowStart()` phủ màn hình bắt đầu lên trên: tên game (`Application.productName`) và "Tap to Start". Chạm thì màn hình này tắt, màn 1 đã sẵn bên dưới.
@@ -95,7 +97,7 @@ Từ lúc nhấn tới `Play` xong **trong cùng một khung hình**. Phần di�
 | `Ease.Out` | nhanh rồi chậm dần | bay vào thanh, chui khỏi garage, nhấc bộ ba, nhấn nút |
 | `Ease.In` | chậm rồi nhanh dần | bộ ba chụm vào giữa, co lại |
 | `Ease.SoftIn` | lấy đà, không phanh ở cuối | xe chạy ra đường |
-| `Ease.OutBack` | vượt đích một chút rồi lùi lại | bảng kết quả bật ra, nút nảy lại |
+| `Ease.OutBack` | vượt đích một chút rồi lùi lại | bảng kết quả bật ra, nút nảy lại, huy hiệu garage nảy |
 | `Ease.Bump` | đi rồi quay về (0 → 1 → 0) | xe phồng, xe lún, thanh chờ báo nguy hiểm |
 | `Ease.Linear` | đều | xe lắc (hàm sin tự tính trong `apply`) |
 
@@ -119,8 +121,8 @@ và không thêm phụ thuộc khi sát hạn. Đánh đổi: thư viện có s�
 - Garage tra bằng `Dictionary<Garage, GarageView>`, xe tra bằng `Id`.
 
 ### `CarView`
-- **Sáng/tối**: xe ra được thì sáng và bật đèn; xe bị chặn thì pha một nửa với màu xám xanh (`BlockedTint`, `BlockedFade` = 0,5) và tắt đèn (tương đương xe mở/nhắm mắt ở game gốc).
-  Trước đây nhân màu với 0,62 cho tối đi, nhưng vàng thành ô-liu, cam thành nâu, khó nhận màu. Pha với xám thì xe nhạt đi mà vẫn nhận ra màu, và người chơi cần biết màu để tính trước. Vừa được mở lối thì phồng nhẹ 8% (`Ease.Bump`).
+- **Sáng/tối**: xe ra được thì sáng và bật đèn; xe bị chặn thì mọi phần pha 45% về màu ô trống (`BlockedFade` = 0,45, `BubbleTheme.Cell`) và tắt đèn (tương đương xe mở/nhắm mắt ở game gốc).
+  Trước đây nhân màu với 0,62 cho tối đi, nhưng vàng thành ô-liu, cam thành nâu, khó nhận màu. Pha về màu ô thì xe như chìm vào nền mà vẫn nhận ra màu, và người chơi cần biết màu để tính trước. Vừa được mở lối thì phồng nhẹ 8% (`Ease.Bump`).
 - **`DriveOut`**: tween theo **quãng đường**, không theo từng đoạn. Cộng chiều dài cả lối, `Ease.SoftIn` cho biết đã đi bao nhiêu phần quãng đường, rồi đổi quãng đường đó thành một điểm trên đường gấp khúc.
   Nhờ vậy xe tăng tốc một mạch qua các khúc cua; nếu tween từng đoạn riêng thì tới mỗi góc xe lại lấy đà từ đầu.
   Thời gian chạy = `Clamp(length / DriveSpeed, MinDriveTime, MaxDriveTime)`: trung bình 16 ô/giây, ngắn nhất 0,14 giây (lối 1 ô vẫn kịp nhìn thấy), dài nhất 0,45 giây (lối dài không bắt người chơi đợi).
@@ -133,58 +135,59 @@ và không thêm phụ thuộc khi sát hạn. Đánh đổi: thư viện có s�
 - **Hai "kênh" chuyển động**: `_move` cho vị trí thật của xe; `_reaction` (lắc, phồng, lún) chỉ tác động lên đối tượng con `_visual`. Nhờ vậy lắc không làm lệch vị trí thật.
 - **Trượt trên thanh không phụ thuộc fps** (chỉ khi đã đỗ và không có chuyển động khác). Không dùng tween vì đích đổi liên tục, không có điểm bắt đầu và kết thúc cố định: `Lerp(vị trí, đích, 1 - e^(-16*dt))`. Phần đường còn lại sau mỗi khung hình là `e^(-16*dt)`; nhân dồn lại chỉ phụ thuộc tổng thời gian.
   Cách hay gặp `Lerp(a, b, k*dt)` cho kết quả khác nhau giữa máy 30 fps và 144 fps.
-- `SortingGroup`: cả chiếc xe được xếp lớp như một hình. `LateUpdate` giữ ký hiệu trên nóc luôn đứng thẳng.
+- `SortingGroup`: cả chiếc xe được xếp lớp như một hình. `LateUpdate` giữ ký hiệu đứng thẳng, môi luôn ở phía dưới màn hình và bóng luôn ở góc trên trái, dù xe quay hướng nào ([file 09](09_ui_bubble.md)).
 
 ### `GarageView`
-Hiện số xe còn lại, **không** hiện màu. Hết xe thì cửa đổi sang màu đóng, số là 0, nhưng hình vẫn nằm đó vì garage vẫn chắn ô.
-Số dùng `TextMesh` với font có sẵn `LegacyRuntime.ttf`; chỉ có chữ số nên không gặp lỗi thiếu dấu tiếng Việt ([file 05](05_build_webgl.md)).
+Hiện số xe còn lại, **không** hiện màu. Hết xe thì garage nhạt màu đi, số là 0, nhưng hình vẫn nằm đó vì garage vẫn chắn ô.
+Mỗi lần nhả xe, huy hiệu số nảy từ cỡ 1,25 về 1. Số dùng `TextMesh` với font Fredoka; màu chữ phải đổi sang linear trước, lý do ở [file 09](09_ui_bubble.md).
 
 ### `HoldingBarView`: xếp chỗ và báo nguy hiểm
-- **`Layout`**: mỗi xe cách nhau 1 ô, và khay không bao giờ có quá 7 xe. Chạm nhanh thì danh sách hình có thể dài hơn 7 (bộ ba chờ nổ cộng xe mới); xe chưa có chỗ (`HasSlot = false`) chạy ra tới đường rồi xếp hàng trong `_queue`, bộ ba nổ xong mới bay vào. Ai chạm trước vào trước, đúng thứ tự của luật, nên không thể kẹt: khay kín mà còn xe đang đợi thì trong khay chắc chắn có một bộ ba sắp nổ.
+- **`Layout`**: mỗi xe cách nhau 1 ô, và khay không bao giờ có nhiều xe hơn số chỗ (7). Chạm nhanh thì danh sách hình có thể dài hơn 7 (bộ ba chờ nổ cộng xe mới); xe chưa có chỗ (`HasSlot = false`) chạy ra tới đường rồi xếp hàng trong `_queue`, bộ ba nổ xong mới bay vào. Ai chạm trước vào trước, đúng thứ tự của luật, nên không thể kẹt: khay kín mà còn xe đang đợi thì trong khay chắc chắn có một bộ ba sắp nổ.
   Ví dụ khay có 7 xe, trong đó có một bộ ba chờ nổ, và người chơi chạm thêm 2 xe khác màu: 2 xe đó đợi trên đường. Bộ ba nổ xong, khay còn 4 xe, cả hai bay vào thành 6.
   Hàng đợi dài hơn 7 xe thì các xe trên đường đứng sát lại để không tràn khỏi mặt đường.
-- **Báo nguy hiểm**: thanh chỉ còn 1 chỗ trống hoặc đã đầy thì mọi ô đổi sang đỏ sẫm, và thanh phồng nhẹ một lần lúc **vừa vào** vùng này (`_inDanger` nhớ trạng thái cũ).
+- **Báo nguy hiểm**: thanh chỉ còn 1 chỗ trống hoặc đã đầy thì mọi ô đổi sang hồng nhạt, khay có viền đỏ, và thanh phồng nhẹ 5% một lần lúc **vừa vào** vùng này (`_inDanger` nhớ trạng thái cũ).
   Số xe lấy từ luật, không đếm hình, vì hình có thể còn xe chờ nổ.
 - **`TrioPopped`**: báo bộ ba vừa biến mất ở đâu, màu gì. `BoardView` nghe để phát tiếng và bắn `Burst`.
 
 ### `Burst`
-Một chùm ô vuông nhỏ. Vị trí mỗi mảnh tính thẳng từ tuổi của chùm: `vận tốc × t - ½ × trọng lực × t²`, không cộng dồn từng khung hình và không cần physics.
+Một chùm mảnh nhỏ: bong bóng tròn khi ghép 3, giấy vuông khi thắng màn. Vị trí mỗi mảnh tính thẳng từ tuổi của chùm: `vận tốc × t - ½ × trọng lực × t²`, không cộng dồn từng khung hình và không cần physics.
 Góc bắn chia đều quanh vòng tròn rồi lệch ngẫu nhiên, để chùm không dồn về một phía. Nửa sau các mảnh nhỏ dần, hết giờ thì tự huỷ.
-Ghép 3: 12 mảnh cùng màu xe và trắng. Thắng màn (`Celebrate`): 60 mảnh sáu màu. `Random` ở đây chỉ dùng cho hình, không ảnh hưởng luật.
+Ghép 3: 8 bong bóng cùng màu xe. Thắng màn (`Celebrate`): 60 mảnh sáu màu. `Random` ở đây chỉ dùng cho hình, không ảnh hưởng luật.
 
 ### `ShapeSprites`
-- Vẽ vào texture 64x64, màu trắng, tô màu bằng `SpriteRenderer.color`. Mỗi hình là một hàm trả khoảng cách từ điểm tới rìa; alpha giảm dần trong 1 pixel ở rìa nên cạnh không răng cưa.
-- Ô bo góc cắt 9 mảnh: kéo dài mà góc không méo. Mảnh nhỏ thì vẽ ở cỡ gấp 4 rồi thu lại, vì ô 9 mảnh không nhỏ hơn hai góc bo được.
+- Vẽ vào texture màu trắng (hình tròn 256x256, ký hiệu và icon 64x64), tô màu khi dùng. Mỗi hình là một hàm trả khoảng cách từ điểm tới rìa; alpha giảm dần trong 1 pixel ở rìa nên cạnh không răng cưa.
+- Mọi khối bo góc dùng chung một hình tròn cắt 9 mảnh. Cách hoạt động và công thức có ví dụ số ở [file 09](09_ui_bubble.md).
+- Có mipmap (các bản thu nhỏ sẵn) để hình to thu thành đèn xe bé tí vẫn mịn.
 - **Không static**: project tắt nạp lại domain khi bấm Play (`m_EnterPlayModeOptions: 1`), biến static giữ giá trị cũ và trỏ vào texture đã mất.
 - **Phải `Dispose`**: texture tạo bằng code không được bộ thu gom rác của C# dọn. `GameController.OnDestroy` gọi.
 
 ### `CarPalette`
-Mỗi màu có màu hiển thị và một ký hiệu (tròn, tam giác, vuông, thoi, sao, dấu cộng) để người mù màu phân biệt được. Có 10 màu nhưng 6 ký hiệu: 6 màu đầu, cũng là 6 màu của 5 màn chính, mỗi màu một ký hiệu riêng;
-bốn màu sau (pink, cyan, brown, white) dùng lại. Ký hiệu trên xe sáng màu thì tối, trên xe tối màu thì trắng.
+Mỗi màu có màu thân, màu môi và một ký hiệu (tròn, tam giác, vuông, thoi, sao, dấu cộng) để người mù màu phân biệt được. Có 10 màu nhưng 6 ký hiệu: 6 màu đầu, cũng là 6 màu của 5 màn chính, mỗi màu một ký hiệu riêng;
+bốn màu sau (pink, cyan, brown, white) dùng lại. Ký hiệu luôn trắng, có viền màu môi để đọc được cả trên xe vàng.
 
 ### `GameController`
 - **`StartLevel`**: chơi lại và đổi màn cùng đi qua đây. Huỷ `BoardView` cũ thì mọi xe và coroutine của nó mất theo.
 - **Phải dừng `_resultRoutine`**: coroutine này nằm trên `GameController`, không bị huỷ theo `BoardView`. Nếu vừa thua mà bấm Restart ngay, coroutine cũ sẽ hiện "Game Over" đè lên ván mới.
 - **`ShowResultWhenSettled`**: thắng thì pháo giấy và tiếng thắng trước, 0,9 giây sau mới hiện bảng, vì bảng nằm trên sẽ che mất pháo giấy. Thua thì phát tiếng thua và hiện bảng luôn.
-- **`_mostSlotsUsed`**: số xe nhiều nhất trên thanh **sau mỗi lần chạm** (đã xoá bộ ba). Nó cho thấy người chơi suýt thua hay thắng thoải mái; số nước đi thì vô nghĩa vì ván thắng nào cũng đúng bằng số xe.
-- **`FitCamera`**: `orthographicSize` là nửa chiều cao nhìn thấy. Tính chiều cao cần theo chiều dọc và theo chiều ngang, lấy số lớn hơn. Gọi mỗi khung hình vì cửa sổ trình duyệt có thể đổi cỡ.
+- **Thua** thì bảng hiện lý do ("The bar is full!") và số xe còn lại ("Cars left"), tính cả xe trong garage.
+- **`FitCamera`**: `orthographicSize` là nửa chiều cao nhìn thấy. `hud.Arrange` trả về phần màn hình mà HUD chừa ra; `FitCamera` tính chiều cao cần theo chiều dọc và theo chiều ngang **của phần đó**, lấy số lớn hơn, rồi dời camera cho nội dung nằm giữa phần đó. Gọi mỗi khung hình vì cửa sổ trình duyệt có thể đổi cỡ.
 
-### `TapArea`, `GameHud`, `PressScale`
-- `TapArea` là `Image` trong suốt nằm dưới mọi nút, dùng chung EventSystem. Nút và bảng tự che bãi xe; mỗi ngón tay là một sự kiện riêng. Báo ngay lúc nhấn xuống. Chỉ nhận nút Left, vì trên web chuột phải mở menu trình duyệt.
-- `GameHud` chỉ hiện chữ và báo nút nào được bấm. Nút **Menu** (trên tiêu đề và trong bảng kết quả) mở bảng chọn màn, trong đó có nút bật/tắt tiếng. Hàm `OnClick` gắn chung tiếng bấm cho mọi nút, làm việc trước rồi mới phát tiếng. Nút chọn màn sinh theo số màn đọc được, nên có màn 6 thì tự có nút thứ 6.
-- `PressScale`: nhấn thì nút nhỏ còn 94%, thả thì nảy lại. Nút có thể bị tắt ngay khi được bấm (ví dụ "Next Level"), coroutine dừng theo, nên `OnDisable` trả về cỡ gốc; nếu không, lần sau nút hiện ra vẫn bị nhỏ.
+### `TapArea`, `GameHud`, `BubbleButton`
+- `TapArea` là `Image` trong suốt nằm dưới mọi nút (có sẵn trong scene; HUD được thêm sau nên nằm trên), dùng chung EventSystem. Nút và bảng tự che bãi xe; mỗi ngón tay là một sự kiện riêng. Báo ngay lúc nhấn xuống. Chỉ nhận nút Left, vì trên web chuột phải mở menu trình duyệt.
+- `GameHud` chỉ hiện chữ và báo nút nào được bấm. Trên HUD có nút Menu (mở bảng Levels), loa và Restart; trong bảng kết quả có nút "Levels". Hàm `OnClick` gắn chung tiếng bấm, làm việc trước rồi mới phát tiếng. Nút chọn màn sinh theo số màn đọc được, nên có màn 6 thì tự có nút thứ 6.
+- `BubbleButton`: nhấn thì mặt nút lún xuống và nhỏ còn 96%, thả thì nảy lại. Nút có thể bị tắt ngay khi được bấm (ví dụ "Next Level"), coroutine dừng theo, nên `OnDisable` trả về trạng thái gốc.
 
 ## 4. Ví dụ chạy tay với level_01.json
 
 **Dựng hình.** Bãi 3x4. Ô (x, y) có tâm ở (x - 1; y - 1,5). Đường: y = -2,65. Thanh chờ 7 ô, tâm y = -4, các ô ở x = -3, -2, ..., 3.
 `ContentRect` rộng 8,3, cao 7,55 (từ -5,05 tới 2,5). Chiều rộng do thanh chờ quyết định, không phải do bãi.
 
-**Camera** (tiêu đề cao 190 đơn vị UI):
+**Camera.** Vùng trống là phần màn hình `hud.Arrange` chừa cho bãi xe (cách tính ở [file 09](09_ui_bubble.md)):
 
-| Màn hình | Phần tiêu đề | Cần theo chiều dọc | Cần theo chiều ngang | `orthographicSize` |
-|---|---|---|---|---|
-| 1920x1080 | 190/1080 = 0,176 | 7,55 / 0,824 = **9,16** | 8,3 / 1,778 = 4,67 | 4,58 |
-| 1080x1920 | 190/1920 = 0,099 | 7,55 / 0,901 = 8,38 | 8,3 / 0,5625 = **14,76** | 7,38 |
+| Màn hình | HUD | Vùng trống (rộng x cao) | Cần theo chiều dọc | Cần theo chiều ngang | `orthographicSize` |
+|---|---|---|---|---|---|
+| 1920x1080 | ở hai góc | 0,603 x 1 | 7,55 / 1 = 7,55 | 8,3 / (0,603 × 1,778) = **7,74** | 3,87 |
+| 1080x1920 | một hàng trên | 1 x 0,855 | 7,55 / 0,855 = 8,83 | 8,3 / 0,5625 = **14,76** | 7,38 |
 
 **Chạm xe bị chặn.** Nhấn vào điểm (0; 0,5): x = floor(0 + 1,5) = 1, y = floor(0,5 + 2) = 2 → ô (1,2), xe 4. `Tap` trả `Blocked` → xe lắc ngang 0,12 ô trong 0,18 giây và có tiếng trầm. Xong.
 
@@ -205,8 +208,8 @@ bốn màu sau (pink, cyan, brown, white) dùng lại. Ký hiệu trên xe sáng
 
 Luật nói "vị trí 1", nhưng ba xe đỏ chờ nổ còn trên hình. Chèn thẳng vào 1 thì xe xanh chen giữa các xe đỏ. `ToVisualIndex` bỏ qua ba xe đỏ, đếm B4, ra vị trí 4.
 
-Nước cuối có `EndedGame = true`. `ShowResultWhenSettled` đợi `IsBusy` thành `false`, thêm 0,35 giây, bắn pháo giấy, 0,9 giây sau hiện "Level Cleared!", "Most slots used: 3/7", nút "Next Level".
-Số 3 là lúc sau nước 9, thanh có R R B. Nếu thua, bảng hiện ví dụ "The holding bar is full. Cars left: 8" (tính cả xe trong garage).
+Nước cuối có `EndedGame = true`. `ShowResultWhenSettled` đợi `IsBusy` thành `false`, thêm 0,35 giây, bắn pháo giấy, 0,9 giây sau hiện "Level Complete!", "All cars parked!", nút "Next Level".
+Nếu thua, bảng hiện "Game Over", "The bar is full!" và ví dụ "8 / Cars left" (tính cả xe trong garage).
 
 ## 5. Lỗi thường gặp và cách code đã chặn
 
@@ -218,18 +221,16 @@ Số 3 là lúc sau nước 9, thanh có R R B. Nếu thua, bảng hiện ví d�
 | Chạm đúp lấy luôn xe garage vừa nhả khi chưa kịp thấy màu | `IsCarLeavingGarage` trong `OnPressed` |
 | Xe bắt đầu chạy khi chưa đúng tâm ô thì cắt chéo qua tường | `route` bắt đầu từ ô của chính xe |
 | Xe mới đẩy bộ ba sang bên ngay trước khi nổ | `ToVisualIndex` xếp xe mới sau bộ ba |
-| Xe bị chặn khó nhận ra màu | Pha xám thay vì nhân tối |
+| Xe bị chặn khó nhận ra màu | Pha về màu ô trống thay vì nhân tối |
 | Bảng "Game Over" đè lên ván mới | Dừng `_resultRoutine` trong `StartLevel` |
 | Bảng kết quả hiện khi xe còn bay | Đợi `IsBusy` |
 | Bấm nút mà xe phía dưới cũng chạy | `TapArea` nằm dưới các nút trong cùng EventSystem |
 | Pháo giấy bị bảng kết quả che | Đợi `CelebrateTime` rồi mới hiện bảng |
 | Chạm nhanh làm khay có nhiều xe hơn số chỗ | Xe mới xếp hàng trên đường, có chỗ mới vào (`HoldingBarView.Layout`) |
-| Nút bị tắt giữa lúc đang lún, lần sau hiện ra bị nhỏ | `PressScale.OnDisable` |
-| Xoay màn hình làm bãi bị cắt | `FitCamera` mỗi khung hình |
+| Nút bị tắt giữa lúc đang lún, lần sau hiện ra vẫn lún | `BubbleButton.OnDisable` |
+| Xoay màn hình làm bãi bị cắt | `FitCamera` và `GameHud.Arrange` mỗi khung hình |
 | Mọi nút chọn màn gửi cùng một chỉ số | `int index = i` riêng từng vòng lặp |
 | Lần Play thứ hai mất hình | `ShapeSprites` không static |
-
-**Giới hạn đã biết:** chạm rất nhanh thì xe trên thanh đè lên nhau một lúc cho tới khi bộ ba nổ xong. Chỉ là hình, luật không sai.
 
 **Test (nói cho đúng):** 53 trường hợp test EditMode đều của Core, **không** test lớp hiển thị. Trong repo chưa có test tự động nào cho phần hình.
 
@@ -246,11 +247,11 @@ Số 3 là lúc sau nước 9, thanh có R R B. Nếu thua, bảng hiện ví d�
 | Nhiều hay ít mảnh pháo giấy | Các số trong `Burst.Play(...)` ở `BoardView.Celebrate` và `OnTrioPopped`: số mảnh, tốc độ, thời gian, trọng lực |
 | Âm lượng, cao độ một tiếng | Các `Note` trong `GameSounds.Awake`, xem [file 08](08_am_thanh.md) |
 | Lắc mạnh hơn | `ShakeDistance`, `ShakeTime` |
-| Xe bị chặn nhạt hơn hay rõ hơn | `BlockedFade` (0 = giữ nguyên màu, 1 = xám hẳn), `BlockedTint` |
+| Xe bị chặn nhạt hơn hay rõ hơn | `BlockedFade` (0 = giữ nguyên màu, 1 = trùng màu ô trống) |
 | Cho chạm ngay cả khi xe đang chui khỏi garage | Bỏ điều kiện `IsCarLeavingGarage` trong `GameController.OnPressed`, hoặc giảm `GarageExitTime` |
 | Mũi tên chỉ dẫn ở màn khác | Điều kiện `index == 0` trong `StartLevel`; kiểu nhún ở đầu `TapHint.cs` |
 | Thời gian chờ bảng kết quả | `ResultDelay`, `CelebrateTime` trong `GameController.cs` |
-| Đổi sắc một màu có sẵn | Số RGB của màu đó trong `CarPalette.Get`. Màu nền, tường, đường ở đầu `BoardView.cs` |
+| Đổi sắc một màu có sẵn | Màu xe: hai số hex (thân, môi) trong `CarPalette.Get`. Nền, tường, đường, garage, nút: `BubbleTheme.cs` |
 | Đổi tên game | `productName` trong build profile Web |
 | Thêm màu, ví dụ `M` = mint | `CarColors.FromLetter`, `CarPalette.Get`, `COLORS` trong `level_solver.py`. Quên `CarPalette` thì xe hiện màu xám |
 | Thêm màn 6 | Chỉ thêm file JSON, xem [file 02](02_level_loader.md) và [file 07](07_solver_va_thiet_ke_man.md) |
@@ -267,7 +268,7 @@ Số 3 là lúc sau nước 9, thanh có R R B. Nếu thua, bảng hiện ví d�
    Gợi ý: tốc độ trượt như nhau ở mọi fps. `Lerp(a, b, k * dt)` thì phụ thuộc số khung hình.
 
 4. **Làm sao vừa màn hình ngang lẫn dọc?**
-   Gợi ý: lấy số lớn hơn giữa chiều cao cần theo hai chiều. Với level_01, màn ngang bị giới hạn bởi chiều cao (4,58), màn dọc bởi chiều rộng thanh chờ (7,38).
+   Gợi ý: lấy số lớn hơn giữa chiều cao cần theo hai chiều. HUD chừa ra bao nhiêu thì tính trong bấy nhiêu: màn ngang HUD nằm ở hai góc, màn dọc thành một hàng trên cùng. Với level_01, 1920x1080 ra 3,87 và 1080x1920 ra 7,38; cả hai do bề rộng thanh chờ quyết định.
 
 5. **Garage che thông tin màu thế nào? Người chơi có thấy được không?**
    Gợi ý: `GarageView` chỉ nhận số lượng qua `ShowCount`; hình xe chỉ được tạo khi xe đã ra. `Garage` cũng không có hàm công khai nào để xem màu kế tiếp.

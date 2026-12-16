@@ -67,6 +67,7 @@ Ghép tiếp trong 2,5 giây thì tiếng ghép cao dần: `pitch` = 2^(combo/12
 Xe hoàn thành bộ ba hoặc kết thúc ván thì không có tiếng đỗ, vì sắp có tiếng ghép hoặc tiếng kết thúc.
 
 ### Bật/tắt tiếng: `PlayerPrefs`
+Có hai nút: nút loa trên HUD và nút "Sound: On/Off" trong bảng Levels. Cả hai báo cùng một sự kiện `SoundClicked`; `GameController` đổi trạng thái rồi gọi `hud.ShowSound`, nên hai nút luôn khớp nhau.
 `ToggleMute` đặt `mute` cho cả 6 nguồn và lưu `muted` = 1 hoặc 0. Lần mở sau `Awake` đọc lại. Trên web, `PlayerPrefs` nằm trong bộ nhớ trình duyệt; template `Fill` bật `autoSyncPersistentDataPath` để nó được ghi xuống ([file 05](05_build_webgl.md)).
 
 ### Vì sao cần lần chạm đầu tiên trên trình duyệt
@@ -134,7 +135,7 @@ Thứ tự tham số: `new Note(tần số, số giây, âm lượng, lúc bắt
    Gợi ý: chạm nhanh thì nhiều tiếng trùng nhau, và mỗi tiếng cần `pitch` riêng cho combo. `PlayOneShot` dùng chung `pitch` của nguồn.
 
 4. **Trên web mở lên không có tiếng thì kiểm tra gì?**
-   Gợi ý: (1) đã chạm màn hình lần nào chưa, trình duyệt chặn tiếng tới khi đó; (2) "Sound: Off" trong Menu, được nhớ từ lần trước; (3) tab có bị tắt tiếng không; (4) điện thoại có đang ở chế độ im lặng không.
+   Gợi ý: (1) đã chạm màn hình lần nào chưa, trình duyệt chặn tiếng tới khi đó; (2) nút loa góc trên phải có dấu X, hoặc "Sound: Off" trong bảng Levels: lựa chọn này được nhớ từ lần trước; (3) tab có bị tắt tiếng không; (4) điện thoại có đang ở chế độ im lặng không.
 
 5. **Mình thấy mỗi tiếng gọi `start` hai lần, có phải lỗi phát đúp không?**
    Gợi ý: không. Unity phát, tạm dừng, rồi phát lại; Web Audio không có tạm dừng nên "phát lại" là một nguồn mới. Nguồn đầu đã bị dừng và ngắt kết nối nên không chồng tiếng.

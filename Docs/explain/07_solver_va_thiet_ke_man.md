@@ -97,7 +97,7 @@ Trong luật chỉ là **một hằng số**, nhưng số 3 còn nằm ở dữ 
 | `GameSounds.Park` | Chỉ có tiếng cho xe 1 và xe 2; thêm tiếng cho xe 3 | Xe 3 kêu giống xe 2 |
 | `GameSessionTests` | `SolverRules` (`% 3`), lời giải `SolverSolutions`, các test dùng thanh 3 chỗ (`HoldingBar` sẽ từ chối), `Matched.Count == 3` | Test đỏ |
 | `LevelDataTests` | Các màn nhỏ có 3 xe và câu "not a multiple of 3" | Test đỏ |
-| Chữ | Hint màn 1 "Collect 3 of one color!"; dòng "Match 3 cars of one color..." trên màn hình bắt đầu trong `Game.unity`; README | Hướng dẫn sai |
+| Chữ | Hint màn 1 "Collect 3 of one color!"; dòng "Match 3 cars of one color..." trong `GameHud.BuildStartPanel`; README | Hướng dẫn sai |
 
 Độ khó cũng đổi: mỗi màu giờ giữ tới 3 xe trên thanh mà chưa nổ, nên thanh 7 chỗ chật hơn nhiều. Phải chạy lại solver và chỉnh màn, có thể tăng `barSize`.
 

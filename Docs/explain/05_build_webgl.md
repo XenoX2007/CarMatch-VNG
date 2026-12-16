@@ -2,7 +2,7 @@
 
 File:
 - `Assets/Scripts/Game/GameController.cs` (hàm `Start`), `Assets/Scripts/Game/GameHud.cs` (chữ trạng thái, "Tap to Start")
-- `Assets/Scenes/Game.unity` (scene duy nhất trong project và trong bản build)
+- `Assets/Scenes/Game.unity` (scene duy nhất trong project và trong bản build; chỉ có 5 đối tượng: Main Camera, EventSystem, Game, Canvas, TapArea. Nút, bảng và bãi xe do code dựng lúc chạy)
 - `Assets/Settings/Build Profiles/Web.asset` (cài đặt build cho web)
 - `Assets/WebGLTemplates/Fill/index.html` (trang web chứa game)
 - `Packages/manifest.json` (các package project dùng)
@@ -11,6 +11,7 @@ File:
 >
 > Đã chơi thử bằng Edge headless qua server cục bộ, bằng chuột (khung game 1256x708) và chạm cảm ứng (390x844): thắng đủ 5 màn, có tiếng, Console sạch, nhớ tắt tiếng sau khi tải lại trang.
 > Bản trên [itch.io](https://tuanminhaaa.itch.io/car-parking) cũng đã chơi thử theo cách này và thắng đủ 5 màn (mở thẳng file game trên máy chủ itch.io). Chưa thử trên điện thoại thật và trên Safari/Firefox.
+> Bản này build **trước** khi có giao diện Bubble ([file 09](09_ui_bubble.md)), nên nhìn khác bản chạy trong Editor.
 
 ## 1. Mục đích
 
@@ -31,6 +32,7 @@ sequenceDiagram
     B->>B: loader giải nén, thanh tiến trình chạy
     B->>U: biên dịch WebAssembly, khởi động, nạp scene Game
     U->>G: Start()
+    G->>G: hud.Build: dựng nút và bảng
     G->>G: hud.ShowStatus("Loading levels...")
     G->>L: await LoadAllAsync(destroyCancellationToken)
     L->>S: index.json, rồi 5 file màn cùng lúc
@@ -91,13 +93,16 @@ Trang HTML ngắn tự viết, thay cho template mặc định đặt game trong
 Lúc đầu chữ là tiếng Việt. Trong Editor hiện đúng, nhưng trên bản web "nạp" hiện thành "np": font có sẵn `LegacyRuntime.ttf` **thiếu các chữ có dấu chồng** (ạ, ặ, ỗ...).
 Editor trên Windows mượn font của hệ điều hành nên không lộ lỗi; trình duyệt không có gì để mượn.
 Hai cách sửa: thêm một font có giấy phép OFL, hoặc đổi chữ sang tiếng Anh. Minh chọn cách hai (`a11a684`): không thêm asset, không phải lo giấy phép.
+
+Sau này game dùng font Fredoka (giấy phép OFL) cho hợp giao diện Bubble ([file 09](09_ui_bubble.md)). Font này cũng không có đủ dấu tiếng Việt, nên chữ trong game, kể cả `name` và `hint` trong JSON, vẫn phải là tiếng Anh.
+
 **Bài học:** build và thử trên đúng nền tảng sẽ nộp từ sớm.
 
 ## 4. Ví dụ chạy tay với level_01.json
 
 Mở `http://127.0.0.1:8765/`:
 1. Trình duyệt tải `index.html`, rồi loader và ba file `.unityweb`. Server Python không gửi `Content-Encoding`, nên loader tự giải nén.
-2. Unity khởi động, nạp scene `Game`. `GameHud.Awake()` ẩn các bảng; `GameController.Start()` hiện "Loading levels...".
+2. Unity khởi động, nạp scene `Game`. `GameController.Start()` gọi `hud.Build` để dựng nút và bảng (đang ẩn), rồi hiện "Loading levels...".
 3. `GetUrl("index.json")`: đường dẫn đã có `://` nên giữ nguyên → `http://127.0.0.1:8765/StreamingAssets/Levels/index.json`. Đọc được 5 tên file.
 4. Gửi 5 request cùng lúc. `level_01.json` → `FromJson` → `Validate()` → không lỗi: id 1, "First Steps", 12 xe.
 5. `BuildLevelButtons` tạo 5 nút; `StartLevel(0)` dựng màn 1 và mũi tên chỉ xe đầu tiên; `ShowStart()` phủ màn hình bắt đầu lên trên.
