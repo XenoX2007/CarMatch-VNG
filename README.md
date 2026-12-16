@@ -2,7 +2,7 @@
 
 Bài về nhà Builder: dựng lại cơ chế chính của **Car Match - Traffic Puzzle** bằng Unity 6.7, 5 màn, chạy trên web.
 
-![Màn 4: Hidden Cars](Docs/screenshot.png)
+![Màn 4: Hidden Cars](Docs/screenshots/gameplay.png)
 
 - **Chơi:** https://tuanminhaaa.itch.io/car-parking
 - **Nhật ký dùng AI:** [AI_LOG.md](AI_LOG.md)

@@ -7,11 +7,10 @@ File:
 - `Assets/WebGLTemplates/Fill/index.html` (trang web chứa game)
 - `Packages/manifest.json` (các package project dùng)
 
-> **Trạng thái bản build:** build xong lúc 13:09 ngày 16/12, 0 lỗi, 0 cảnh báo, 11,2 MB (bản trước đợt giảm dung lượng là 15,1 MB).
+> **Trạng thái bản build:** build xong lúc 16:07 ngày 16/12, đã có giao diện Bubble ([file 09](09_ui_bubble.md)), 0 lỗi, 0 cảnh báo, 11,3 MB. Giao diện mới chỉ thêm khoảng 50 KB (11.227.403 lên 11.277.295 byte) vì hình vẽ bằng code, chỉ thêm một font.
 >
-> Đã chơi thử bằng Edge headless qua server cục bộ, bằng chuột (khung game 1256x708) và chạm cảm ứng (390x844): thắng đủ 5 màn, có tiếng, Console sạch, nhớ tắt tiếng sau khi tải lại trang.
-> Bản trên [itch.io](https://tuanminhaaa.itch.io/car-parking) cũng đã chơi thử theo cách này và thắng đủ 5 màn (mở thẳng file game trên máy chủ itch.io). Chưa thử trên điện thoại thật và trên Safari/Firefox.
-> Bản này build **trước** khi có giao diện Bubble ([file 09](09_ui_bubble.md)), nên nhìn khác bản chạy trong Editor.
+> Đã chơi thử bằng Edge headless qua server cục bộ, bằng chuột (960x600) và chạm cảm ứng (390x844 và 844x390): thắng đủ 5 màn, thua rồi Try Again, chọn màn, Restart đều đúng; có tiếng, không có lỗi trong Console (có một cảnh báo AudioContext trước lần chạm đầu, là bình thường), nhớ tắt tiếng sau khi tải lại trang. Trang không có thanh cuộn ở 960x600, 1366x768, 390x844 và 844x390.
+> Bản trước (13:09, giao diện cũ) đã mở được trên điện thoại thật và chơi tới màn 2. Bản này chưa thử trên điện thoại thật và trên Safari/Firefox.
 
 ## 1. Mục đích
 
