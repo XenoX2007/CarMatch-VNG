@@ -128,7 +128,7 @@ namespace CarMatch.EditorTools
                     continue;
                 }
 
-                // Cùng phép kiểm tra LevelLoader dùng lúc chạy (xe chồng nhau, hướng sai, màu không chia hết cho 3...).
+                // Cùng phép kiểm tra LevelLoader dùng lúc chạy (chữ lạ, garage sai chỗ, xe không có đường ra, màu không chia hết cho 3...).
                 // Màn sai thì LevelLoader cũng sẽ bỏ, nên loại luôn khỏi index; khi build, cảnh báo này làm build dừng.
                 var dataErrors = level.Validate();
                 if (dataErrors.Count > 0)

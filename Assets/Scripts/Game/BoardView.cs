@@ -110,8 +110,9 @@ namespace CarMatch.Game
             if (result.Outcome == TapOutcome.Blocked) _cars[result.Car.Id].Shake();
             if (result.Outcome != TapOutcome.Exited) return;
 
+            // Bắt đầu từ chính ô của xe: nếu xe còn đang chui khỏi garage thì phải ra hết cửa rồi mới rẽ.
             // Lối của logic dừng ở hàng sát đường; thêm ô dưới nó là mặt đường.
-            var route = new List<Vector3>();
+            var route = new List<Vector3> { CellToWorld(result.Car.Cell) };
             var last = result.Car.Cell;
             foreach (var cell in result.Path)
             {

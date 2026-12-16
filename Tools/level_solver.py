@@ -183,6 +183,8 @@ def suggest(path, target, tries=400, seed=1):
         if best is None or gap < best[0]:
             if isinstance(lv.solve(limit=20000), list):
                 best = (gap, trial, lv)
+    if best is None:
+        sys.exit(f'{path}: no solvable arrangement found in {tries} tries')
     lv = best[2]
     print(json.dumps(best[1], indent=2, ensure_ascii=False))
     print(f'random {lv.loss(False, 2000):.0%}, greedy {lv.loss(True, 2000):.0%}')
