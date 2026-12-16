@@ -8,15 +8,13 @@ namespace CarMatch.Game
         private const float BobHeight = 0.22f;
         private const float BobsPerSecond = 1.4f;
 
-        private static readonly Color ArrowColor = new Color32(255, 224, 90, 255);
-
         private Vector3 _base;
 
         public void Init(ShapeSprites shapes, Vector3 position)
         {
             _base = position;
             transform.position = position;
-            shapes.AddSymbol(transform, CarSymbol.Triangle, 0.6f, ArrowColor, 15);
+            shapes.AddSymbol(transform, CarSymbol.Triangle, 0.6f, BubbleTheme.RoadLine, 15);
         }
 
         private void Update() =>

@@ -10,22 +10,28 @@ namespace CarMatch.Game
     /// </summary>
     public static class CarPalette
     {
-        public static (Color color, CarSymbol symbol) Get(string name)
+        public static (BubbleColors colors, CarSymbol symbol) Get(string name)
         {
             switch (name)
             {
-                case "red": return (new Color32(226, 54, 70, 255), CarSymbol.Circle);
-                case "blue": return (new Color32(61, 130, 246, 255), CarSymbol.Triangle);
-                case "green": return (new Color32(90, 205, 120, 255), CarSymbol.Square);
-                case "yellow": return (new Color32(255, 224, 90, 255), CarSymbol.Diamond);
-                case "purple": return (new Color32(134, 70, 196, 255), CarSymbol.Star);
-                case "orange": return (new Color32(240, 120, 30, 255), CarSymbol.Plus);
-                case "pink": return (new Color32(255, 150, 200, 255), CarSymbol.Circle);
-                case "cyan": return (new Color32(64, 214, 230, 255), CarSymbol.Triangle);
-                case "brown": return (new Color32(140, 92, 58, 255), CarSymbol.Square);
-                case "white": return (new Color32(236, 240, 246, 255), CarSymbol.Diamond);
-                default: return (Color.gray, CarSymbol.Circle); // thêm màu vào CarColors thì thêm cả ở đây
+                case "red": return (new BubbleColors(BubbleTheme.Hex(0xFF5D73), BubbleTheme.Hex(0xD63A55)), CarSymbol.Circle);
+                case "blue": return (new BubbleColors(BubbleTheme.Hex(0x3FA9FF), BubbleTheme.Hex(0x1F7FD6)), CarSymbol.Triangle);
+                case "green": return (new BubbleColors(BubbleTheme.Hex(0x3DD47D), BubbleTheme.Hex(0x1FA65A)), CarSymbol.Square);
+                case "yellow": return (new BubbleColors(BubbleTheme.Hex(0xFFD23F), BubbleTheme.Hex(0xE0A61A)), CarSymbol.Diamond);
+                case "purple": return (new BubbleColors(BubbleTheme.Hex(0xA77BFF), BubbleTheme.Hex(0x7A4FE0)), CarSymbol.Star);
+                case "orange": return (new BubbleColors(BubbleTheme.Hex(0xFF9F3D), BubbleTheme.Hex(0xE0761A)), CarSymbol.Plus);
+                case "pink": return (WithDarkLip(255, 150, 200), CarSymbol.Circle);
+                case "cyan": return (WithDarkLip(64, 214, 230), CarSymbol.Triangle);
+                case "brown": return (WithDarkLip(140, 92, 58), CarSymbol.Square);
+                case "white": return (WithDarkLip(236, 240, 246), CarSymbol.Diamond);
+                default: return (WithDarkLip(128, 128, 128), CarSymbol.Circle); // thêm màu vào CarColors thì thêm cả ở đây
             }
+        }
+
+        private static BubbleColors WithDarkLip(byte r, byte g, byte b)
+        {
+            Color body = new Color32(r, g, b, 255);
+            return new BubbleColors(body, Color.Lerp(body, Color.black, 0.2f));
         }
     }
 }

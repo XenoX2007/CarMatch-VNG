@@ -69,9 +69,14 @@ namespace CarMatch.Game
             return part;
         }
 
-        /// <summary>Khối góc bo 0,16 ô của giao diện cũ; bãi xe chuyển hết sang AddBubble thì bỏ.</summary>
-        public SpriteRenderer AddBox(Transform parent, string name, Vector2 localPosition, float width, float height, Color color, int order) =>
-            AddRound(parent, name, localPosition, width, height, 0.16f, color, order);
+        /// <summary>Khối hai lớp: môi + thân, không có bóng. Dùng cho những mảng lớn như bãi, đường, khay.</summary>
+        public (SpriteRenderer lip, SpriteRenderer body) AddSlab(Transform parent, string name, Vector2 localPosition,
+            float width, float height, float radius, BubbleColors colors, int order)
+        {
+            var lip = AddRound(parent, name + " Lip", localPosition + Vector2.down * LipDrop, width, height, radius, colors.Lip, order);
+            var body = AddRound(parent, name, localPosition, width, height, radius, colors.Body, order + 1);
+            return (lip, body);
+        }
 
         /// <summary>
         /// Một khối "phồng" = môi + thân + bóng: môi là bản đậm hơn lệch xuống dưới, bóng là vệt sáng ở góc trên trái.
@@ -80,8 +85,7 @@ namespace CarMatch.Game
         public (SpriteRenderer lip, SpriteRenderer body, SpriteRenderer gloss) AddBubble(Transform parent, string name, Vector2 localPosition,
             float width, float height, float radius, BubbleColors colors, int order)
         {
-            var lip = AddRound(parent, name + " Lip", localPosition + Vector2.down * LipDrop, width, height, radius, colors.Lip, order);
-            var body = AddRound(parent, name, localPosition, width, height, radius, colors.Body, order + 1);
+            var (lip, body) = AddSlab(parent, name, localPosition, width, height, radius, colors, order);
             var shine = GlossRect(width, height, radius);
             var gloss = AddRound(parent, name + " Gloss", localPosition + shine.center, shine.width, shine.height, shine.height, BubbleTheme.Gloss, order + 2);
             return (lip, body, gloss);

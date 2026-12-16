@@ -40,6 +40,9 @@ namespace CarMatch.Game
 
         private BubbleUi _ui;
 
+        /// <summary>Font chung của game, để số trên garage dùng cùng kiểu chữ.</summary>
+        public Font Font => font;
+
         private RectTransform _hud;
         private RectTransform _pill;
         private Text _pillText;
@@ -203,8 +206,7 @@ namespace CarMatch.Game
         private void AddCarPicture(Transform parent, string colorName, Vector2 position)
         {
             const float size = 150f;
-            var (color, symbol) = CarPalette.Get(colorName);
-            var colors = new BubbleColors(color, Color.Lerp(color, Color.black, 0.2f));
+            var (colors, symbol) = CarPalette.Get(colorName);
             var car = BubbleUi.AddNode(parent, "Car", BubbleUi.Center, position, Vector2.one * size);
             var (_, face, _) = _ui.AddBubble(car, Vector2.one * size, size * 0.34f, 12f, colors);
             foreach (float x in new[] { -42f, 42f })
@@ -269,7 +271,7 @@ namespace CarMatch.Game
         public void ShowStart()
         {
             _startPanel.SetActive(true);
-            var button = _startPanel.transform.Find("Start/Face");
+            var button = _startPanel.transform.Find("Start");
             StartCoroutine(Breathe());
 
             System.Collections.IEnumerator Breathe()
@@ -375,12 +377,15 @@ namespace CarMatch.Game
                 BubbleUi.Place(_pill, BubbleUi.TopLeft, new Vector2(Edge + RoundButton + Gap, pillY), _pill.sizeDelta);
                 BubbleUi.Place(_hintText.rectTransform, BubbleUi.BottomLeft, new Vector2(Edge, Edge), new Vector2(CornerWidth - Edge, 220f));
                 _hintText.alignment = TextAnchor.LowerLeft;
+                // Chữ báo lỗi màn nằm trên gợi ý.
+                BubbleUi.Place(_statusText.rectTransform, BubbleUi.BottomLeft, new Vector2(Edge, Edge + 240f), new Vector2(CornerWidth - Edge, 600f));
             }
             else
             {
                 BubbleUi.Place(_pill, BubbleUi.Top, new Vector2(0f, pillY), _pill.sizeDelta);
                 BubbleUi.Place(_hintText.rectTransform, BubbleUi.Top, new Vector2(0f, HintHeight + 10f - RowHeight), new Vector2(1000f, HintHeight));
                 _hintText.alignment = TextAnchor.MiddleCenter;
+                BubbleUi.Place(_statusText.rectTransform, BubbleUi.BottomLeft, new Vector2(Edge, Edge), new Vector2(980f, 300f));
             }
 
             // Bảng chọn màn cao theo số hàng, nhưng không quá màn hình.

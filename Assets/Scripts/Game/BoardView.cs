@@ -16,12 +16,9 @@ namespace CarMatch.Game
         private const float BarGap = 0.35f;
         private const float Margin = 0.5f;
 
-        private static readonly Color LotColor = new Color32(44, 50, 68, 255);
-        private static readonly Color CellColor = new Color32(58, 66, 88, 255);
-        private static readonly Color WallColor = new Color32(98, 108, 132, 255);
-        private static readonly Color WallTop = new Color32(124, 135, 160, 255);
-        private static readonly Color RoadColor = new Color32(34, 37, 48, 255);
-        private static readonly Color RoadLine = new Color32(214, 190, 110, 255);
+        private const float CellSize = 0.92f;
+        private const float CellRadius = 0.28f;
+        private const float WallSize = 0.94f;
 
         private readonly Dictionary<int, CarView> _cars = new Dictionary<int, CarView>();
         private readonly Dictionary<Garage, GarageView> _garages = new Dictionary<Garage, GarageView>();
@@ -37,28 +34,29 @@ namespace CarMatch.Game
         /// <summary>Thanh chờ còn chuyển động chưa xong (đợi xong mới hiện bảng thắng/thua).</summary>
         public bool IsBusy => _bar.IsBusy;
 
-        public static BoardView Create(GameSession session, ShapeSprites shapes, GameSounds sounds)
+        public static BoardView Create(GameSession session, ShapeSprites shapes, Font font, GameSounds sounds)
         {
             var view = new GameObject("Board").AddComponent<BoardView>();
             view._sounds = sounds;
-            view.Build(session, shapes);
+            view.Build(session, shapes, font);
             return view;
         }
 
-        private void Build(GameSession session, ShapeSprites shapes)
+        private void Build(GameSession session, ShapeSprites shapes, Font font)
         {
             _board = session.Board;
             _shapes = shapes;
 
-            shapes.AddBox(transform, "Lot", Vector2.zero, _board.Width + 0.3f, _board.Height + 0.3f, LotColor, 0);
+            shapes.AddSlab(transform, "Lot", Vector2.zero, _board.Width + 0.3f, _board.Height + 0.3f, 0.42f, BubbleTheme.Lot, -1);
             for (int x = 0; x < _board.Width; x++)
                 for (int y = 0; y < _board.Height; y++)
-                    shapes.AddBox(transform, "Cell", CellToWorld(new Cell(x, y)), 0.94f, 0.94f, CellColor, 1);
+                    shapes.AddRound(transform, "Cell", CellToWorld(new Cell(x, y)), CellSize, CellSize, CellRadius, BubbleTheme.Cell, 1);
 
             foreach (var cell in _board.Walls)
             {
-                shapes.AddBox(transform, "Wall", CellToWorld(cell), 1f, 1f, WallColor, 2);
-                shapes.AddBox(transform, "WallTop", CellToWorld(cell) + Vector3.up * 0.05f, 0.82f, 0.78f, WallTop, 3);
+                // Nhấc lên nửa phần môi để cả khối (thân + môi) nằm giữa ô.
+                var position = CellToWorld(cell) + Vector3.up * (ShapeSprites.LipDrop / 2f);
+                shapes.AddBubble(transform, "Wall", position, WallSize, WallSize, WallSize * 0.34f, BubbleTheme.Wall, 2).gloss.color = BubbleTheme.WallGloss;
             }
 
             foreach (var garage in _board.Garages)
@@ -66,8 +64,8 @@ namespace CarMatch.Game
                 var view = new GameObject("Garage").AddComponent<GarageView>();
                 view.transform.SetParent(transform, false);
                 view.transform.localPosition = CellToWorld(garage.Cell);
-                view.Init(shapes);
-                view.ShowCount(garage.Count);
+                view.Init(shapes, font);
+                view.ShowCount(garage.Count, animate: false);
                 _garages.Add(garage, view);
             }
 
@@ -81,9 +79,9 @@ namespace CarMatch.Game
             float barWidth = capacity * HoldingBarView.SlotWidth;
             float width = Mathf.Max(_board.Width, barWidth) + 0.3f;
             float roadY = CellToWorld(new Cell(0, -1)).y - 0.15f;
-            _shapes.AddBox(transform, "Road", new Vector2(0f, roadY), width, 0.9f, RoadColor, 0);
+            _shapes.AddSlab(transform, "Road", new Vector2(0f, roadY), width, 0.84f, 0.3f, BubbleTheme.Road, -1);
             for (float x = 0.5f - width / 2f; x < width / 2f - 0.3f; x += 0.8f)
-                _shapes.AddBox(transform, "Line", new Vector2(x, roadY), 0.4f, 0.06f, RoadLine, 1);
+                _shapes.AddRound(transform, "Line", new Vector2(x, roadY), 0.4f, 0.08f, 0.04f, BubbleTheme.RoadLine, 1);
 
             float centerY = roadY - 0.45f - BarGap - HoldingBarView.SlotHeight / 2f;
             _bar = new GameObject("HoldingBar").AddComponent<HoldingBarView>();
@@ -91,11 +89,13 @@ namespace CarMatch.Game
             _bar.TrioPopped += OnTrioPopped;
             _bar.RoadY = roadY;
             _bar.transform.localPosition = new Vector3(0f, centerY);
-            _shapes.AddBox(_bar.transform, "Tray", Vector2.zero, barWidth + 0.2f, HoldingBarView.SlotHeight + 0.2f, LotColor, 0);
+            float trayWidth = barWidth + 0.2f, trayHeight = HoldingBarView.SlotHeight + 0.2f;
+            _bar.WarningBorder = _shapes.AddRound(_bar.transform, "Warning", Vector2.zero, trayWidth + 0.14f, trayHeight + 0.14f, 0.47f, BubbleTheme.Danger.Body, 0);
+            _shapes.AddSlab(_bar.transform, "Tray", Vector2.zero, trayWidth, trayHeight, 0.4f, BubbleTheme.Tray, -1).body.sortingOrder = 1;
             for (int i = 0; i < capacity; i++)
             {
                 var position = new Vector2((i - (capacity - 1) / 2f) * HoldingBarView.SlotWidth, 0f);
-                _bar.AddSlot(_shapes.AddBox(_bar.transform, "Slot", position, HoldingBarView.SlotWidth - 0.1f, HoldingBarView.SlotHeight, CellColor, 1));
+                _bar.AddSlot(_shapes.AddRound(_bar.transform, "Slot", position, HoldingBarView.SlotWidth - 0.1f, HoldingBarView.SlotHeight, 0.28f, BubbleTheme.Slot, 2));
             }
 
             float bottom = centerY - HoldingBarView.SlotHeight / 2f - Margin;
@@ -153,7 +153,7 @@ namespace CarMatch.Game
             if (result.Released != null)
             {
                 var garage = _garages[result.Garage];
-                garage.ShowCount(result.Garage.Count);
+                garage.ShowCount(result.Garage.Count, animate: true);
                 AddCar(result.Released).LeaveGarage(garage.transform.position);
             }
             RefreshCars(animate: true);
@@ -176,15 +176,15 @@ namespace CarMatch.Game
         private void OnTrioPopped(Vector3 position, Color color)
         {
             _sounds.Match();
-            Burst.Play(transform, position, _shapes, new[] { color, Color.white }, 12, 3.5f, 0.4f, 4f);
+            Burst.Play(transform, position, _shapes, new[] { color }, 8, round: true, 3.5f, 0.4f, 4f);
         }
 
         /// <summary>Pháo giấy khi thắng màn, bắn từ giữa bãi.</summary>
         public void Celebrate()
         {
             var colors = new List<Color>();
-            foreach (string name in new[] { "red", "blue", "green", "yellow", "purple", "orange" }) colors.Add(CarPalette.Get(name).color);
-            Burst.Play(transform, Vector3.zero, _shapes, colors, 60, 9f, 1.4f, 9f);
+            foreach (string name in new[] { "red", "blue", "green", "yellow", "purple", "orange" }) colors.Add(CarPalette.Get(name).colors.Body);
+            Burst.Play(transform, Vector3.zero, _shapes, colors, 60, round: false, 9f, 1.4f, 9f);
         }
 
         private CarView AddCar(Car car)

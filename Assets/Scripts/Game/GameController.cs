@@ -98,7 +98,7 @@ namespace CarMatch.Game
 
             _levelIndex = index;
             _session = new GameSession(_levels[index]);
-            _board = BoardView.Create(_session, _shapes, _sounds);
+            _board = BoardView.Create(_session, _shapes, hud.Font, _sounds);
             if (index == 0) _board.ShowTapHint();
             hud.ShowLevel(index, _levels[index].hint);
             FitCamera();

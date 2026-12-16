@@ -29,18 +29,22 @@ namespace CarMatch.Game
         private const float GatherTime = 0.14f;
         private const float PopTime = 0.08f;
         private const float SlideSharpness = 16f;
-        private const float BlockedFade = 0.5f;
+        private const float LiftScale = 1.2f;
+        private const float TrayScale = 0.8f;
+        private const float BlockedFade = 0.45f;
+        private const float BlinkTime = 0.8f;
 
         private const int RestingOrder = 10;
         private const int MovingOrder = 20;
 
-        private static readonly Color BlockedTint = new Color32(88, 96, 118, 255);
         private static readonly Quaternion FacingRoad = Quaternion.Euler(0f, 0f, 180f);
 
         private readonly List<(SpriteRenderer part, Color color)> _parts = new List<(SpriteRenderer, Color)>();
         private readonly List<SpriteRenderer> _headlights = new List<SpriteRenderer>();
+        private readonly List<SpriteRenderer> _halos = new List<SpriteRenderer>();
         private Transform _visual; // con của gốc: rung/phồng ở đây để không đụng vị trí thật của gốc
-        private Transform _symbol;
+        private Transform _lip;
+        private Transform _upright; // ký hiệu và vệt bóng: luôn đứng thẳng dù xe quay hướng nào
         private SortingGroup _sorting;
         private Coroutine _move;
         private Coroutine _reaction;
@@ -75,16 +79,17 @@ namespace CarMatch.Game
 
         // ---------------------------------------------------------------- lệnh
 
-        /// <summary>Xe ra được thì sáng và bật đèn, xe bị chặn thì tối và tắt đèn.</summary>
+        /// <summary>Xe ra được thì rõ màu và bật đèn, xe bị chặn thì nhạt đi và tắt đèn.</summary>
         /// <param name="animate">Vừa được mở lối thì phồng nhẹ một cái để người chơi để ý.</param>
         public void SetCanExit(bool canExit, bool animate)
         {
             if (canExit == _canExit) return;
             _canExit = canExit;
-            // Pha với xám thay vì nhân tối đi: nhân tối thì vàng thành ô-liu, cam thành nâu, khó nhận ra màu.
+            // Pha về màu ô trống: xe như chìm vào nền, mà vẫn nhận ra màu của nó.
             foreach (var (part, color) in _parts)
-                part.color = canExit ? color : Color.Lerp(color, BlockedTint, BlockedFade);
-            foreach (var light in _headlights) light.enabled = canExit;
+                part.color = canExit ? color : BubbleTheme.WithAlpha(Color.Lerp(color, BubbleTheme.Cell, BlockedFade), color.a);
+            foreach (var light in _headlights) light.color = canExit ? BubbleTheme.LightOn : BubbleTheme.LightOff;
+            foreach (var halo in _halos) halo.enabled = canExit;
             if (canExit && animate) React(Tween.Run(WakeTime, Ease.Bump, k => _visual.localScale = Vector3.one * (1f + 0.08f * k)));
         }
 
@@ -115,13 +120,22 @@ namespace CarMatch.Game
             // Đã vào thanh: luôn trượt về chỗ của mình, thanh dồn hay chèn thế nào cũng tự chạy theo.
             // 1 - e^(-k*dt): tốc độ trượt như nhau dù máy chạy 30 hay 144 khung hình/giây.
             if (IsParked && !IsAnimating) SlideToSlot();
+
+            // Quầng đèn sáng tối đều đều, mọi xe cùng nhịp vì cùng dùng Time.time.
+            if (!_canExit) return;
+            float glow = Mathf.Lerp(0.35f, 0.6f, 0.5f - 0.5f * Mathf.Cos(Time.time * Mathf.PI * 2f / BlinkTime));
+            foreach (var halo in _halos) halo.color = BubbleTheme.WithAlpha(BubbleTheme.LightOn, glow);
         }
 
         private void SlideToSlot() =>
             transform.position = Vector3.Lerp(transform.position, SlotPosition, 1f - Mathf.Exp(-SlideSharpness * Time.deltaTime));
 
-        // Ký hiệu luôn đứng thẳng cho dễ đọc, dù xe đang quay hướng nào.
-        private void LateUpdate() => _symbol.rotation = Quaternion.identity;
+        // Xe quay nhưng ánh sáng thì không: môi luôn ở phía dưới màn hình, bóng luôn ở góc trên trái, ký hiệu luôn đứng thẳng.
+        private void LateUpdate()
+        {
+            _lip.localPosition = _visual.InverseTransformDirection(Vector3.down) * ShapeSprites.LipDrop;
+            _upright.rotation = Quaternion.identity;
+        }
 
         /// <summary>Chuyển động của gốc. Lệnh mới thay lệnh cũ và chạy tiếp từ đúng vị trí hiện tại nên không giật.</summary>
         private void StartMove(IEnumerator routine, int order)
@@ -185,22 +199,29 @@ namespace CarMatch.Game
                 // Đọc SlotPosition mỗi khung hình: chỗ đến có thể dời khi xe khác chen vào.
                 transform.position = Vector3.Lerp(flyFrom, SlotPosition, k);
                 transform.rotation = Quaternion.Slerp(flyRotation, Quaternion.identity, k);
+                transform.localScale = Vector3.one * Mathf.Lerp(1f, TrayScale, k);
             });
             while (fly.MoveNext()) yield return null;
 
             IsParked = true;
+            foreach (var halo in _halos) halo.enabled = false;
             React(Tween.Run(SquashTime, Ease.Bump, k => _visual.localScale = new Vector3(1f + 0.14f * k, 1f - 0.14f * k, 1f)));
             onParked();
         }
 
         private IEnumerator PopRoutine(Vector3 center)
         {
-            // Nhấc lên êm, rồi bị hút nhanh dần vào giữa, rồi co lại.
-            var lift = MoveTo(SlotPosition + Vector3.up * LiftHeight, LiftTime, Ease.Out);
+            // Nhấc lên êm và to ra, rồi bị hút nhanh dần vào giữa, rồi co lại.
+            var from = transform.position;
+            var lift = Tween.Run(LiftTime, Ease.Out, k =>
+            {
+                transform.position = Vector3.Lerp(from, SlotPosition + Vector3.up * LiftHeight, k);
+                transform.localScale = Vector3.one * (TrayScale * Mathf.Lerp(1f, LiftScale, k));
+            });
             while (lift.MoveNext()) yield return null;
             var gather = MoveTo(center + Vector3.up * LiftHeight, GatherTime, Ease.In);
             while (gather.MoveNext()) yield return null;
-            var shrink = Tween.Run(PopTime, Ease.In, k => transform.localScale = Vector3.one * (1f - k));
+            var shrink = Tween.Run(PopTime, Ease.In, k => transform.localScale = Vector3.one * (TrayScale * LiftScale * (1f - k)));
             while (shrink.MoveNext()) yield return null;
         }
 
@@ -214,29 +235,36 @@ namespace CarMatch.Game
 
         private void Draw(string colorName, ShapeSprites shapes)
         {
-            var (color, symbol) = CarPalette.Get(colorName);
-            BodyColor = color;
-            var dark = new Color32(30, 35, 48, 255);
+            const float width = 0.86f, length = 0.8f, radius = width * 0.34f;
+            var (colors, symbol) = CarPalette.Get(colorName);
+            BodyColor = colors.Body;
 
-            foreach (float x in new[] { -0.36f, 0.36f })
-                foreach (float y in new[] { -0.24f, 0.24f })
-                    Box("Wheel", x, y, 0.12f, 0.22f, dark, 0);
-            Box("Edge", 0f, 0f, 0.74f, 0.9f, Color.Lerp(color, Color.black, 0.28f), 1);
-            Box("Body", 0f, 0.02f, 0.66f, 0.8f, color, 2);
-            Box("Windshield", 0f, 0.26f, 0.5f, 0.13f, dark, 3);
-            Box("RearWindow", 0f, -0.34f, 0.44f, 0.08f, dark, 3);
-            foreach (float x in new[] { -0.22f, 0.22f })
-                _headlights.Add(shapes.AddBox(_visual, "Headlight", new Vector2(x, 0.41f), 0.17f, 0.09f, new Color32(255, 250, 200, 255), 3));
+            _upright = new GameObject("Upright").transform;
+            _upright.SetParent(_visual, false);
 
-            // Nền sáng thì ký hiệu tối và ngược lại, để luôn đọc được.
-            var mark = color.grayscale > 0.6f ? (Color)dark : Color.white;
-            var symbolPart = shapes.AddSymbol(_visual, symbol, 0.36f, mark, 4);
-            symbolPart.transform.localPosition = new Vector3(0f, -0.05f);
-            _symbol = symbolPart.transform;
-            _parts.Add((symbolPart, mark));
+            _lip = Keep(shapes.AddRound(_visual, "Lip", Vector2.zero, width, width, radius, colors.Lip, 0)).transform;
+            Keep(shapes.AddRound(_visual, "Body", Vector2.zero, width, length, radius, colors.Body, 1));
+            Keep(shapes.AddRound(_visual, "Window", new Vector2(0f, -0.26f), 0.5f, 0.1f, 0.05f, BubbleTheme.WithAlpha(BubbleTheme.Ink, 0.5f), 2));
+            // Bóng mảnh hơn các khối khác và nằm sát mép, để không đè lên kính.
+            Keep(shapes.AddRound(_upright, "Gloss", new Vector2(-0.08f, 0.355f), 0.36f, 0.06f, 0.03f, BubbleTheme.Gloss, 3));
 
-            void Box(string partName, float x, float y, float width, float height, Color c, int order) =>
-                _parts.Add((shapes.AddBox(_visual, partName, new Vector2(x, y), width, height, c, order), c));
+            foreach (float x in new[] { -0.26f, 0.26f })
+            {
+                var position = new Vector2(x, 0.31f);
+                _halos.Add(shapes.AddRound(_visual, "Halo", position, 0.31f, 0.31f, 0.155f, BubbleTheme.LightOn, 4));
+                _headlights.Add(shapes.AddRound(_visual, "Headlight", position, 0.14f, 0.14f, 0.07f, BubbleTheme.LightOn, 5));
+            }
+
+            // Ký hiệu trắng có viền màu môi, để đọc được cả trên xe vàng.
+            Keep(shapes.AddSymbol(_upright, symbol, 0.54f, colors.Lip, 6));
+            Keep(shapes.AddSymbol(_upright, symbol, 0.42f, Color.white, 7));
+        }
+
+        /// <summary>Nhớ màu gốc của một mảnh, để làm nhạt rồi trả lại được.</summary>
+        private SpriteRenderer Keep(SpriteRenderer part)
+        {
+            _parts.Add((part, part.color));
+            return part;
         }
     }
 }

@@ -13,8 +13,9 @@ namespace CarMatch.Game
         private float _gravity;
         private float _age;
 
+        /// <param name="round">Mảnh là bong bóng tròn (ghép 3) hay giấy vuông (thắng màn).</param>
         /// <param name="speed">Tốc độ bắn ra nhanh nhất, ô/giây.</param>
-        public static void Play(Transform parent, Vector3 position, ShapeSprites shapes, IReadOnlyList<Color> colors, int count, float speed, float seconds, float gravity)
+        public static void Play(Transform parent, Vector3 position, ShapeSprites shapes, IReadOnlyList<Color> colors, int count, bool round, float speed, float seconds, float gravity)
         {
             var burst = new GameObject("Burst").AddComponent<Burst>();
             burst.transform.SetParent(parent, false);
@@ -24,7 +25,7 @@ namespace CarMatch.Game
             for (int i = 0; i < count; i++)
             {
                 float size = Random.Range(0.1f, 0.2f);
-                var piece = shapes.AddBox(burst.transform, "Piece", Vector2.zero, size, size, colors[i % colors.Count], Order).transform;
+                var piece = shapes.AddRound(burst.transform, "Piece", Vector2.zero, size, size, round ? size : 0.03f, colors[i % colors.Count], Order).transform;
                 // Chia đều quanh vòng tròn rồi lệch ngẫu nhiên một chút, để chùm không bị dồn về một phía.
                 float angle = (i + Random.value) / count * Mathf.PI * 2f;
                 var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));

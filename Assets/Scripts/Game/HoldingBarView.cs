@@ -18,9 +18,6 @@ namespace CarMatch.Game
 
         private const float WarningPulseTime = 0.3f;
 
-        private static readonly Color NormalSlot = new Color32(58, 66, 88, 255);
-        private static readonly Color DangerSlot = new Color32(140, 58, 70, 255);
-
         private readonly List<CarView> _cars = new List<CarView>();
         private readonly HashSet<CarView> _matched = new HashSet<CarView>();
         private readonly Queue<CarView> _queue = new Queue<CarView>();
@@ -36,11 +33,12 @@ namespace CarMatch.Game
         /// <summary>Độ cao của đường, nơi xe xếp hàng khi khay còn kín.</summary>
         public float RoadY { get; set; }
 
-        public void AddSlot(SpriteRenderer slot)
-        {
-            slot.color = NormalSlot;
-            _slots.Add(slot);
-        }
+        public void AddSlot(SpriteRenderer slot) => _slots.Add(slot);
+
+        /// <summary>Viền đỏ quanh khay, chỉ hiện khi sắp đầy.</summary>
+        public SpriteRenderer WarningBorder { get; set; }
+
+        private void Start() => WarningBorder.enabled = _inDanger;
 
         /// <summary>Nhận xe vừa ra khỏi bãi.</summary>
         /// <param name="insertIndex">TapResult.InsertIndex: vị trí trên thanh của logic.</param>
@@ -61,7 +59,8 @@ namespace CarMatch.Game
             bool danger = countAfter >= _slots.Count - 1;
             if (danger == _inDanger) return;
             _inDanger = danger;
-            foreach (var slot in _slots) slot.color = danger ? DangerSlot : NormalSlot;
+            WarningBorder.enabled = danger;
+            foreach (var slot in _slots) slot.color = danger ? BubbleTheme.DangerSlot : BubbleTheme.Slot;
             if (danger) StartCoroutine(Tween.Run(WarningPulseTime, Ease.Bump, k => transform.localScale = Vector3.one * (1f + 0.05f * k)));
         }
 
