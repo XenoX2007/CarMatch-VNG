@@ -110,7 +110,7 @@ Màn 1 không bao giờ có `Warning()`: thanh nhiều nhất 4 xe, cần 6.
 | Mở trang web không có tiếng | "Tap to Start" |
 | Bật tiếng lại mà không biết đã bật chưa | `GameHud.OnClick` làm việc trước, phát tiếng sau, nên nghe được ngay |
 
-### Nếu phỏng vấn nhờ sửa nhanh
+### Muốn sửa nhanh
 
 Thứ tự tham số: `new Note(tần số, số giây, âm lượng, lúc bắt đầu, slideTo: tần số cuối)`.
 
@@ -122,20 +122,3 @@ Thứ tự tham số: `new Note(tần số, số giây, âm lượng, lúc bắt
 | Combo đỡ cao | số 4 (số nửa cung tối đa) trong `Match()` |
 | Tiếng ngân dài hơn | Tham số thứ 2 |
 | Thêm tiếng mới | Thêm trường clip, một dòng `Make` trong `Awake`, tên clip trong `OnDestroy`, một hàm công khai gọi `Play` |
-
-## 6. Câu hỏi phỏng vấn có thể gặp
-
-1. **Vì sao tự sinh âm thanh mà không dùng file?**
-   Gợi ý: không phải tìm và ghi giấy phép, bản build không thêm file âm thanh, chỉnh tiếng là sửa số. Đánh đổi: chỉ làm được tiếng đơn giản; tiếng động cơ thật hay nhạc nền thì nên dùng file.
-
-2. **Vì sao cộng dồn pha?**
-   Gợi ý: để tần số trượt được mà sóng vẫn liền và đúng cao độ. Nêu ví dụ tiếng xe chạy 180 → 320 Hz.
-
-3. **Vì sao cần 6 AudioSource?**
-   Gợi ý: chạm nhanh thì nhiều tiếng trùng nhau, và mỗi tiếng cần `pitch` riêng cho combo. `PlayOneShot` dùng chung `pitch` của nguồn.
-
-4. **Trên web mở lên không có tiếng thì kiểm tra gì?**
-   Gợi ý: (1) đã chạm màn hình lần nào chưa, trình duyệt chặn tiếng tới khi đó; (2) nút loa góc trên phải có dấu X, hoặc "Sound: Off" trong bảng Levels: lựa chọn này được nhớ từ lần trước; (3) tab có bị tắt tiếng không; (4) điện thoại có đang ở chế độ im lặng không.
-
-5. **Mình thấy mỗi tiếng gọi `start` hai lần, có phải lỗi phát đúp không?**
-   Gợi ý: không. Unity phát, tạm dừng, rồi phát lại; Web Audio không có tạm dừng nên "phát lại" là một nguồn mới. Nguồn đầu đã bị dừng và ngắt kết nối nên không chồng tiếng.

@@ -128,33 +128,9 @@ Thử các tình huống (trên bản sao):
 | Đăng ký sự kiện hai lần sau khi biên dịch lại | `-=` trước `+=` |
 | Code Editor lọt vào bản build | Đặt trong thư mục `Assets/Editor` |
 
-**Lỗi tìm ra rồi đã sửa (kể được khi phỏng vấn):** bản đầu chỉ đọc `id`, nên một file JSON đúng cú pháp, có `id` nhưng dữ liệu sai
+**Lỗi tìm ra rồi đã sửa:** bản đầu chỉ đọc `id`, nên một file JSON đúng cú pháp, có `id` nhưng dữ liệu sai
 (ví dụ màu có 4 xe) vẫn vào index, build vẫn qua, và chỉ lúc chạy `LevelLoader` mới bỏ màn đó. Bản build nộp đi có thể thiếu màn
 mà không ai biết. Cách sửa: gọi luôn `LevelData.Validate()` trong `Generate()`. Bài học: kiểm tra dữ liệu càng sớm càng tốt, và dùng chung một hàm kiểm tra.
 
 **Có chủ ý giữ nguyên:** lúc Play, các cảnh báo (kể cả file sai tên) không huỷ Play, để một file lỗi không chặn việc thử các màn khác.
 Vì vậy sau khi thêm màn, luôn nhìn Console xem có dòng vàng `[LevelIndexGenerator]` không.
-
-## 6. Câu hỏi phỏng vấn có thể gặp
-
-1. **Sao không để game tự đọc thư mục Levels mà phải có index.json?**
-   Gợi ý: trên WebGL, StreamingAssets nằm trên máy chủ web; trình duyệt chỉ tải được file khi biết tên, không liệt kê được thư mục.
-   Index được sinh trong Editor (nơi đọc được thư mục) rồi đóng gói theo bản build.
-
-2. **Nếu người phỏng vấn thả `level_06.json` vào và bấm Play mà màn 6 không hiện, bạn kiểm tra gì?**
-   Gợi ý: xem Console theo thứ tự: (1) có dòng vàng `[LevelIndexGenerator]` (`is not named like` / `missing "id" field` / `invalid JSON` / `invalid level data`) không;
-   (2) có lỗi `Duplicate id` không (Play bị huỷ); (3) mở `index.json` xem đã có `level_06.json` chưa; (4) nếu có rồi mà vẫn không hiện, xem lỗi đỏ `[LevelLoader] Skipped level_06.json: ...`
-   (hiếm, vì generator đã chạy cùng phép `Validate()`; thường là file bị sửa sau khi đã bấm Play). Có thể bấm `Tools/Regenerate Level Index` để chạy lại.
-
-3. **Vì sao trùng id là lỗi chặn còn file hỏng chỉ là cảnh báo khi Play?**
-   Gợi ý: trùng id thì không có thứ tự đúng để ghi, ghi gì cũng là đoán. File hỏng thì các màn khác vẫn đúng, chặn Play sẽ làm phiền khi đang sửa dở một màn.
-   Nhưng khi build (bản nộp) thì không chấp nhận thiếu màn, nên cảnh báo cũng làm dừng build.
-
-4. **Vì sao chỉ ghi file khi nội dung thay đổi?**
-   Gợi ý: ghi file trong `Assets` làm Unity import lại và git báo đổi; bấm Play hàng trăm lần mà lần nào cũng ghi thì lịch sử git bẩn
-   và dễ xung đột khi làm nhiều máy.
-
-5. **Bạn đã tìm ra và sửa lỗi nào trong phần này?**
-   Gợi ý: kể lỗi "màn dữ liệu sai vẫn lọt vào build". Bản đầu chỉ đọc `id`, nên file có màu 4 xe vẫn vào index và build vẫn qua; chỉ khi chạy game mới bị bỏ.
-   Sửa: trong `Generate()` đọc thêm `JsonUtility.FromJson<LevelData>` và gọi `Validate()`, có lỗi thì thêm vào `Warnings`; khi build, `OnPreprocessBuild` thấy cảnh báo nên dừng.
-   Nếu được hỏi bước tiếp: chạy solver ở đây để chặn cả màn không giải được. Hiện solver là Python, chạy tay lúc thiết kế ([file 07](07_solver_va_thiet_ke_man.md)).

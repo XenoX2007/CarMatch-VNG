@@ -22,7 +22,7 @@ Bản đầu cho mỗi xe một hướng cố định; xe chạy thẳng theo h�
 | Giây 17: xe trước garage đi thì xe sau ló ra ngay, số 5 thành 4 | Garage nhả xe ngay khi ô trước cửa trống |
 | Màn 72 (video YouTube): xe cạnh ô trống bị vây kín vẫn nhắm mắt | Ô trống phải thông ra đường mới tính |
 
-Dòng cuối chỉ có một màn làm bằng chứng, nên nói là "quan sát được", đừng nói "chắc chắn". Bản này cũng làm gọn một điểm: cửa garage luôn quay xuống,
+Dòng cuối chỉ có một màn làm bằng chứng, nên mới là "quan sát được", chưa phải "chắc chắn". Bản này cũng làm gọn một điểm: cửa garage luôn quay xuống,
 còn game gốc có thể quay nhiều hướng. Bản cuối của luật cũ nằm ở commit `d41d3ae`.
 
 ## 2. Luồng chạy
@@ -144,22 +144,3 @@ Chạm (1,2) lần nữa thì xe đỏ đi, xe xanh dương ra, còn 3.
 | Loang trước khi garage nhả xe, mở lối oan | `MeasureFromRoad` là bước cuối của `Take` |
 | Loang ra ngoài lưới hoặc lặp mãi | `IsFree` kiểm biên, `distance.ContainsKey` bỏ ô đã thăm |
 | Xe thứ 7 hoàn thành bộ ba mà vẫn tính thua | Xoá bộ ba trước, xét đầy sau |
-
-## 6. Câu hỏi phỏng vấn có thể gặp
-
-1. **Làm sao biết xe nào ra được?**
-   Gợi ý: BFS một lần từ đường vào qua các ô trống. Xe ở hàng sát đường, hoặc kề một ô đã loang tới, thì ra được. Một lần loang dùng cho mọi xe và cho luôn lối ngắn nhất.
-
-2. **Vì sao không tìm đường từ mỗi xe, và vì sao BFS chứ không phải DFS?**
-   Gợi ý: tìm từ mỗi xe là lặp lại cùng một việc. DFS không bảo đảm ngắn nhất; BFS bảo đảm vì mọi bước có giá bằng nhau.
-
-3. **Trong `Take`, đổi bước garage nhả xe và bước loang cho nhau thì sao?**
-   Gợi ý: ô trước cửa bị coi là trống, xe kề nó và xe sâu hơn có thể được báo ra được trong khi thật ra ô đó đã có xe. Kết quả là xe chạy xuyên xe khác.
-
-4. **Độ phức tạp của một lần chạm?**
-   Gợi ý: loang thăm mỗi ô nhiều nhất một lần, mỗi ô xét 4 hướng. `IsFree` duyệt thêm danh sách garage, nên khoảng số ô × số garage. Màn 5 có 42 ô và 3 garage: rất nhỏ.
-   Nếu lưới lớn thì đổi garage sang `HashSet<Cell>`.
-
-5. **Muốn garage quay được nhiều hướng thì sửa gì?**
-   Gợi ý: cho `Garage` thêm hướng và tính `Door` theo hướng đó; `GridBoard` chỉ dùng `Door` nên luật nhả xe không đổi. Phải sửa thêm: định dạng JSON và phần tính `door` trong `LevelData.CreateBoard`,
-   hình cửa trong `GarageView`, `level_solver.py` và `SolverRules` trong test (cả hai đang coi cửa là ô ngay bên dưới).

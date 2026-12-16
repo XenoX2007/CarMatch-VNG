@@ -73,7 +73,7 @@ chép lại luật của `Tools/level_solver.py` theo cách khác:
 - **`SolverSolution_Wins`**: chơi đúng lời giải do solver Python in ra; mọi lần chạm phải là `Exited` và cuối cùng phải `Won`.
 - Hai cách này bổ sung nhau: lời giải nối với **file Python thật** (kết quả được chép vào `SolverSolutions`), còn chơi bừa phủ nhiều trạng thái.
 
-**Giới hạn, nói cho đúng:** test không chạy file Python. `SolverRules` do cùng người viết theo cùng đặc tả, nên nếu **hiểu sai luật** thì cả hai cùng sai; nó chỉ bắt lỗi viết code.
+**Giới hạn:** test không chạy file Python. `SolverRules` do cùng người viết theo cùng đặc tả, nên nếu **hiểu sai luật** thì cả hai cùng sai; nó chỉ bắt lỗi viết code.
 Nó cũng không so `Path` và `InsertIndex`; các giá trị đó có test riêng trong `GridBoardTests` và `ThirdCar_ReturnsMatchAndGarageData`.
 
 Đếm trong file: `GameSessionTests` 22 trường hợp, `GridBoardTests` 10, `LevelDataTests` 21, tổng **53**. Chạy: `Window > General > Test Runner > EditMode > Run All`.
@@ -114,7 +114,7 @@ Vì sao màn 1 không thể thua: chỉ có hai màu, mỗi màu giữ tối đa
 | Chơi lại còn sót trạng thái cũ | Dựng lại tất cả; test `Restart_ReturnsToInitialState` so bãi, garage, rồi chơi lại tới thắng |
 | Đổi màn mà quên đổi lời giải trong test | `SolverSolution_Wins` báo đỏ: chạy lại solver rồi chép lời giải mới |
 
-### Nếu phỏng vấn nhờ sửa nhanh
+### Muốn sửa nhanh
 
 | Yêu cầu | Sửa |
 |---|---|
@@ -122,21 +122,3 @@ Vì sao màn 1 không thể thua: chỉ có hai màu, mỗi màu giữ tối đa
 | Test cả màn 6 | Thêm `"level_06.json"` vào `TestLevels.Files` **và** lời giải vào `SolverSolutions`. Thiếu lời giải thì `Solution(file)` ném `KeyNotFoundException`. Màn 6 có `id >= 3` nên còn phải thua hơn 100/200 ván chơi bừa |
 | `rows` có dấu cách hoặc chữ thường | Game và solver đọc được, nhưng `SolverRules` đọc thẳng `level.rows`: có dấu cách thì lệch ô, lẫn hoa với thường thì coi là hai màu, nên test báo đỏ oan. Viết hoa, liền nhau cho màn thật |
 | Ghép 4 thay vì 3 | Một hằng số trong Core, nhưng kéo theo solver, test và cả 5 màn. Danh sách đầy đủ ở mục 5 của [file 07](07_solver_va_thiet_ke_man.md) |
-
-## 6. Câu hỏi phỏng vấn có thể gặp
-
-1. **Ván thua khi nào, và xét theo thứ tự nào?**
-   Gợi ý: thêm xe, xoá bộ ba, xét thắng, xét thanh đầy, cuối cùng là `NoMoves`. Nêu ví dụ xe thứ 7 hoàn thành bộ ba: không thua.
-
-2. **Vì sao test viết lại luật thay vì dùng luôn `GridBoard`?**
-   Gợi ý: để không lấy code kiểm chính nó. Hai cách viết khác nhau (BFS/DFS, danh sách/số đếm) ít có cùng một lỗi. Nói luôn giới hạn: hiểu sai luật thì không bắt được.
-
-3. **Vì sao `Tap` trả `TapResult` mà không gọi thẳng sang phần hình?**
-   Gợi ý: luật không phụ thuộc Unity, test không cần scene, và người chơi chạm tiếp được khi hình cũ còn đang diễn ([file 06](06_choi_duoc_5_man.md)).
-
-4. **`NoMoves` không bao giờ xảy ra, sao không xoá?**
-   Gợi ý: không xảy ra **với màn đã kiểm**. `GameSession` nhận cả dữ liệu chưa kiểm; thiếu nó thì ván treo mãi ở `Playing`. Giá rất nhỏ: một lần đếm xe ra được.
-
-5. **Muốn thêm nút Undo thì làm thế nào?**
-   Gợi ý: đơn giản nhất là lưu danh sách ô đã chạm, rồi `Restart()` và `Tap` lại trừ nước cuối. Luật không có ngẫu nhiên nên chơi lại cho đúng trạng thái cũ. Phần hình thì tạo `BoardView` mới;
-   `BoardView.Build` hiện chưa vẽ xe có sẵn trên thanh, nên phải thêm phần đó.

@@ -102,21 +102,4 @@ Trong luật chỉ là **một hằng số**, nhưng số 3 còn nằm ở dữ 
 Độ khó cũng đổi: mỗi màu giờ giữ tới 3 xe trên thanh mà chưa nổ, nên thanh 7 chỗ chật hơn nhiều. Phải chạy lại solver và chỉnh màn, có thể tăng `barSize`.
 
 **Thứ tự làm tại chỗ:** đổi hằng số → đổi `% 3` trong solver → sửa riêng màn 1 và chạy solver → bấm Play. Các màn chưa sửa bị bỏ qua kèm cảnh báo, nên có một màn đúng là demo được.
-**Nếu được hỏi cách làm tốt hơn:** đặt `matchCount` trong JSON như `barSize`, solver đọc từ đó, và tính `center` theo số xe thật.
-
-## 6. Câu hỏi phỏng vấn có thể gặp
-
-1. **Làm sao bạn biết 5 màn đều thắng được?**
-   Gợi ý: solver in lời giải cho từng màn, và test C# chơi lại đúng lời giải đó tới `Won`.
-
-2. **Bạn đo độ khó thế nào?**
-   Gợi ý: hai bot, chơi bừa và chơi "tham", mỗi bot 2000 ván, xem tỉ lệ thua; thêm số lớp và thanh nhỏ nhất. Nói luôn: bot chỉ để so các màn với nhau, không thay người chơi thử.
-
-3. **Vì sao không cần nhớ thanh chờ trong `seen`?**
-   Gợi ý: nó suy ra được từ bãi. Hai đường đi tới cùng một bãi luôn có cùng số xe mỗi màu trên thanh, nên nhớ thêm không sai nhưng thừa, chỉ tốn bộ nhớ.
-
-4. **Solver viết bằng Python, còn game C#. Không sợ lệch luật sao?**
-   Gợi ý: có rủi ro đó, nên có test nối hai bên. Đổi lại sửa màn và chạy solver rất nhanh, không cần mở Unity. Bước tiếp theo có thể làm: solver C# dùng chính `GridBoard`.
-
-5. **`unknown` khác `NO` thế nào?**
-   Gợi ý: `NO` là đã thử hết mà không có; `unknown` là dừng vì quá giới hạn. Gộp hai cái lại là kết luận sai.
+**Cách làm tốt hơn:** đặt `matchCount` trong JSON như `barSize`, solver đọc từ đó, và tính `center` theo số xe thật.

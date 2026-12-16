@@ -109,7 +109,7 @@ Mở `http://127.0.0.1:8765/`:
 
 ### Build lại và chạy thử
 1. `File > Build Profiles`, chọn `Web`, bấm **Build**, chọn thư mục, ví dụ `Build/WebGL`. Màn sai dữ liệu hoặc trùng `id` đều làm build dừng và Console nói rõ lý do.
-   DiskSizeLTO làm build lâu, nên **build sẵn một bản trước buổi phỏng vấn**.
+   DiskSizeLTO làm build lâu, nên cần bản web thì build sớm, đừng để sát giờ.
 2. Ở thư mục project: `python -m http.server 8765 --bind 127.0.0.1 --directory Build/WebGL`
 3. Mở `http://127.0.0.1:8765/`. Đừng nhấp đúp `index.html`: trình duyệt chặn tải file từ địa chỉ `file://`.
 4. Chỉ sửa dữ liệu màn thì không cần build lại: sửa file trong `Build/WebGL/StreamingAssets/Levels/` (thêm file thì tự thêm tên vào `index.json`) rồi tải lại trang.
@@ -127,22 +127,3 @@ Mở `http://127.0.0.1:8765/`:
 | Chạm nhanh làm trang cuộn hoặc phóng to | Template `Fill` |
 | Stripping High bỏ nhầm mã | **Không tự chặn**: phải chơi thử bản build sau khi đổi cài đặt |
 | Font thiếu chữ | Chữ trong game là tiếng Anh |
-
-## 6. Câu hỏi phỏng vấn có thể gặp
-
-1. **Bản build nén thế nào, vì sao cần decompression fallback?**
-   Gợi ý: Gzip, từ 50,9 MB còn 15,1 MB (sau đó giảm mã và package thừa thì còn 11,2 MB). Không kiểm soát được header của máy chủ itch.io nên để loader tự giải nén. Đánh đổi là thời gian giải nén trên máy người chơi.
-   Bị hỏi "sao không Brotli?": Brotli thường nhỏ hơn nhưng nén lâu hơn; chưa so hai cách trên game này.
-
-2. **Bạn làm gì để giảm dung lượng?**
-   Gợi ý: nén, tối ưu mã theo kích thước (DiskSizeLTO), stripping High, gỡ package thừa. Nói luôn rủi ro của stripping High và việc phải thử lại bản build.
-
-3. **`async void Start` có an toàn không?**
-   Gợi ý: an toàn vì phần nạp bọc `try/catch`. Thoát giữa chừng thì token huỷ request, và `OperationCanceledException` được bỏ qua im lặng.
-
-4. **Có lỗi nào chỉ thấy trên web không?**
-   Gợi ý: kể chuyện "nạp" thành "np". Editor mượn font Windows nên không lộ. Bài học là build sớm.
-
-5. **Làm sao kiểm thử bản web mà không phải ngồi bấm?**
-   Gợi ý: chạy server cục bộ, dùng Edge headless điều khiển bằng script: bấm theo lời giải của solver, kiểm thắng đủ 5 màn và Console không có lỗi. Lần đầu dùng thời gian ảo thì chỉ chụp được màn loading,
-   vì nó không chờ trình duyệt biên dịch WebAssembly; phải chờ thời gian thật.

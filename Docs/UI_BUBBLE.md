@@ -1,6 +1,6 @@
 # Car Parking – Đặc tả UI phong cách Bubble
 
-Ngày 16/12/2026. Mockup: https://claude.ai/artifact/87awi1s5WqLNxtC9G8ewYN (bộ thành phần + 6 màn).
+Ngày 16/12/2026.
 Mục tiêu: đổi giao diện sang kiểu "bubble" (tròn, phồng, bóng, mềm, vui) trong 2–3 giờ, **không đổi luật, không đổi dữ liệu màn**, vẫn vẽ bằng code, nhẹ cho WebGL.
 
 ## 1. Ba quy tắc tạo cảm giác "bubble"

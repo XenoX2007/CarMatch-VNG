@@ -105,7 +105,7 @@ Từ lúc nhấn tới `Play` xong **trong cùng một khung hình**. Phần di�
 
 **Vì sao không dùng DOTween hay PrimeTween?** Minh chọn giữ bản tự viết: game có ít đối tượng chuyển động, cả file khoảng 50 dòng nên giải thích và sửa tại chỗ được,
 và không thêm phụ thuộc khi sát hạn. Đánh đổi: thư viện có sẵn chuỗi tween, trì hoãn, huỷ hàng loạt, và nhiều đường cong hơn; game lớn hơn thì nên dùng.
-**Chưa đo bằng Profiler**, nên đừng nói bản tự viết nhanh hơn. Mỗi lần gọi có cấp phát nhỏ (coroutine và hàm lambda).
+**Chưa đo bằng Profiler**, nên chưa biết bản tự viết có nhanh hơn thư viện không. Mỗi lần gọi có cấp phát nhỏ (coroutine và hàm lambda).
 
 ### `BoardView`
 - Tâm bãi ở gốc (0,0), mỗi ô 1 đơn vị. Đường nằm ở hàng y = -1, ngay dưới bãi.
@@ -232,9 +232,9 @@ Nếu thua, bảng hiện "Game Over", "The bar is full!" và ví dụ "8 / Cars
 | Mọi nút chọn màn gửi cùng một chỉ số | `int index = i` riêng từng vòng lặp |
 | Lần Play thứ hai mất hình | `ShapeSprites` không static |
 
-**Test (nói cho đúng):** 53 trường hợp test EditMode đều của Core, **không** test lớp hiển thị. Trong repo chưa có test tự động nào cho phần hình.
+**Test:** 53 trường hợp test EditMode đều của Core, **không** test lớp hiển thị. Trong repo chưa có test tự động nào cho phần hình.
 
-### Nếu phỏng vấn nhờ sửa nhanh
+### Muốn sửa nhanh
 
 | Muốn | Sửa |
 |---|---|
@@ -255,22 +255,3 @@ Nếu thua, bảng hiện "Game Over", "The bar is full!" và ví dụ "8 / Cars
 | Đổi tên game | `productName` trong build profile Web |
 | Thêm màu, ví dụ `M` = mint | `CarColors.FromLetter`, `CarPalette.Get`, `COLORS` trong `level_solver.py`. Quên `CarPalette` thì xe hiện màu xám |
 | Thêm màn 6 | Chỉ thêm file JSON, xem [file 02](02_level_loader.md) và [file 07](07_solver_va_thiet_ke_man.md) |
-
-## 6. Câu hỏi phỏng vấn có thể gặp
-
-1. **Người chơi chạm liên tiếp khi xe đang chạy thì sao?**
-   Gợi ý: luật xong trong khung hình chạm nên lần sau luôn dựa trên trạng thái đúng. Hình trễ, nên có danh sách riêng và `ToVisualIndex`. Kể ví dụ (2,3): luật vị trí 1, hình vị trí 4.
-
-2. **Làm sao người chơi biết xe nào ra được?**
-   Gợi ý: xe ra được thì sáng và bật đèn. `RefreshCars` hỏi `GridBoard.CanExit`, không tự tính, nên hình không thể lệch luật.
-
-3. **`1 - Mathf.Exp(-k * Time.deltaTime)` để làm gì?**
-   Gợi ý: tốc độ trượt như nhau ở mọi fps. `Lerp(a, b, k * dt)` thì phụ thuộc số khung hình.
-
-4. **Làm sao vừa màn hình ngang lẫn dọc?**
-   Gợi ý: lấy số lớn hơn giữa chiều cao cần theo hai chiều. HUD chừa ra bao nhiêu thì tính trong bấy nhiêu: màn ngang HUD nằm ở hai góc, màn dọc thành một hàng trên cùng. Với level_01, 1920x1080 ra 3,87 và 1080x1920 ra 7,38; cả hai do bề rộng thanh chờ quyết định.
-
-5. **Garage che thông tin màu thế nào? Người chơi có thấy được không?**
-   Gợi ý: `GarageView` chỉ nhận số lượng qua `ShowCount`; hình xe chỉ được tạo khi xe đã ra. `Garage` cũng không có hàm công khai nào để xem màu kế tiếp.
-
-Câu hỏi thêm hay gặp: **"Sao không dùng DOTween?"** Trả lời theo phần `Tween.cs` ở mục 3: ít đối tượng chuyển động, tự viết thì hiểu và sửa được ngay, không thêm phụ thuộc sát hạn. Nói thật là chưa đo hiệu năng so với thư viện.

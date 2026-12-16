@@ -76,7 +76,7 @@ Giả sử người chơi bị kẹt: còn xe mà không xe nào ra được. X�
 Mọi xe đứng trước nó đã đi hết, nên các ô trống lúc này ít nhất bằng lúc bước 4 lấy được nó, vậy nó phải ra được. Mâu thuẫn.
 (Nếu chiếc đó còn trong garage thì xe đang đứng ở cửa phải là xe đứng trước nó trong hàng đợi, mà xe này cũng đứng trước nó trong thứ tự lấy, nên đã đi rồi. Lại mâu thuẫn.)
 
-Cách hình dung nhanh để nói khi phỏng vấn: đi từ một xe bất kỳ theo lối chỉ né tường và garage ra tới đường; chiếc xe cuối cùng gặp trên lối đó không còn ai chắn, nên ra được.
+Cách hình dung nhanh: đi từ một xe bất kỳ theo lối chỉ né tường và garage ra tới đường; chiếc xe cuối cùng gặp trên lối đó không còn ai chắn, nên ra được.
 Vậy **cách thua duy nhất là đầy thanh**.
 
 `Validate()` không xét màn có **thắng được** không: đó là bài toán tìm kiếm, để `Tools/level_solver.py` làm lúc thiết kế ([file 07](07_solver_va_thiet_ke_man.md)).
@@ -135,21 +135,3 @@ không phải dòng đỏ `[LevelLoader]`. Sửa lại file xong nhớ bấm Pla
 | Màn sai thứ tự do tải song song | Chờ theo thứ tự index |
 | Rò request, `Abort` ngoài main thread | `finally` Dispose; `useSynchronizationContext: true` |
 | File có BOM | `TrimStart('\uFEFF')` |
-
-## 6. Câu hỏi phỏng vấn có thể gặp
-
-1. **Thêm màn 6 ngay bây giờ?**
-   Gợi ý: tạo `Assets/StreamingAssets/Levels/level_06.json` (mẫu ở mục 3 đã chạy qua solver và `Validate()`, 21 xe); chạy `python Tools/level_solver.py Assets/StreamingAssets/Levels/level_06.json`;
-   bấm Play; nhìn Console có dòng vàng không; bấm nút Menu, màn 6 phải có trong danh sách. Không sửa code. Muốn test tự động kiểm cả màn 6 thì thêm vào test, xem [file 04](04_game_session.md).
-
-2. **Làm sao bạn chắc màn không bao giờ kẹt?**
-   Gợi ý: nêu tính chất "xe đã ra được thì mãi ra được" rồi lập luận ở mục 3. Nên chỉ cần thử **một** thứ tự lấy xe là kết luận được cho mọi thứ tự.
-
-3. **Vậy tại sao vẫn còn `LoseReason.NoMoves`?**
-   Gợi ý: phòng khi `GameSession` được tạo từ dữ liệu chưa qua `Validate()`. Có test riêng `NoMoves_IsASafetyNet_ForUncheckedLevels`.
-
-4. **Vì sao gửi request cùng lúc nhưng `await` lần lượt?**
-   Gợi ý: tải song song nên tổng thời gian gần bằng file chậm nhất; chờ lần lượt để giữ thứ tự mà không phải sắp xếp lại.
-
-5. **Vì sao `Validate` không kiểm tra giải được?**
-   Gợi ý: kẹt hay không thì kiểm rất nhanh; thắng được hay không phụ thuộc thanh chờ, phải tìm kiếm nhiều trạng thái. Việc đó làm một lần lúc thiết kế bằng solver. Bước tiếp theo có thể làm: gọi solver khi build.

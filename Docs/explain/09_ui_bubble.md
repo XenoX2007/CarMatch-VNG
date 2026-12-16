@@ -144,7 +144,7 @@ Dùng tỉ lệ nên không bên nào phải đổi đơn vị của bên kia, v
 Thả ra thì nảy về trong 0,16 giây với `Ease.OutBack`. Môi nằm yên, chỉ `Face` (thân + bóng + chữ) di chuyển, nên có cảm giác ấn xuống thật. Nút gốc là `Image` trong suốt để nhận chạm.
 `_pressed` nhớ đang lún bao nhiêu (0..1), nên thả giữa chừng thì nảy từ đúng chỗ đó, không giật.
 
-**Nói cho đúng:** trạng thái "tắt" đã viết nhưng hiện chưa có nút nào trong game dùng tới.
+**Lưu ý:** trạng thái "tắt" đã viết nhưng hiện chưa có nút nào trong game dùng tới.
 
 **Vì sao cần `OnDisable`?** Bấm "Next Level" thì bảng chứa nút bị tắt ngay. Đối tượng bị tắt thì coroutine của nó dừng giữa đường, nút kẹt ở trạng thái lún, và lần sau bảng mở ra nút vẫn lún. `OnDisable` đặt `SetPressed(0)`.
 `PressTo` cũng phải kiểm `isActiveAndEnabled`, vì gọi `StartCoroutine` trên đối tượng đã tắt thì Unity báo lỗi.
@@ -223,24 +223,13 @@ Nội dung cần thấy rộng 8,3 ô, cao 7,55 ô ([file 06](06_choi_duoc_5_man
 
 Không có test tự động cho giao diện; kiểm bằng mắt ở nhiều cỡ màn hình.
 
-### Bài tự sửa
+### Muốn sửa nhanh
 
-**Bài 1. Đổi nút xanh lá thành xanh ngọc.** Sửa ba màu của `BubbleTheme.Primary` (thân, môi, viền chữ). Chạy: nút "Tap to Start", "Next Level" và dải "Level Complete!" cùng đổi. Xe xanh lá không đổi, vì màu xe nằm ở `CarPalette`.
+**Đổi nút xanh lá thành xanh ngọc.** Sửa ba màu của `BubbleTheme.Primary` (thân, môi, viền chữ). Chạy: nút "Tap to Start", "Next Level" và dải "Level Complete!" cùng đổi. Xe xanh lá không đổi, vì màu xe nằm ở `CarPalette`.
 
-**Bài 2. Thêm một nút lên HUD.** Trong `BuildHud`, gọi `AddIconButton(...)` rồi `OnClick(nút, hành động)`.
+**Thêm một nút lên HUD.** Trong `BuildHud`, gọi `AddIconButton(...)` rồi `OnClick(nút, hành động)`.
 Thử đặt bên trái nút loa: ở màn dọc nó đè lên chữ "Level 1". Ba nút chiếm 44 + 3 × 132 + 2 × 28 = 496 đơn vị, tức tới x = 584, còn ô chữ kéo tới x = 685.
 Đặt **dưới** nút Restart và dòng gợi ý thì vừa: vị trí `(-Edge, -RowHeight)`, neo `TopRight`.
 Muốn icon mới: thêm tên vào `enum Icon` và một `case` trong `IconAlpha`; quên `case` thì hiện hình loa.
 
-**Bài 3. Thêm màu xe `M` = mint.** Ba chỗ: `CarColors.FromLetter` (Core), `CarPalette.Get` (thân, môi, ký hiệu), `COLORS` trong `level_solver.py`. Quên `CarPalette` thì xe màu xám. Nhớ số xe mint chia hết cho 3.
-
-## 6. Câu hỏi phỏng vấn có thể gặp
-
-1. **Không có file ảnh thì vẽ nút bo tròn mọi kích thước thế nào?**
-   Gợi ý: một hình tròn cắt 9 mảnh: góc giữ nguyên, giữa kéo dài. Đưa ví dụ thân xe: góc gốc rộng 1 đơn vị, thu 0,2924 lần và tăng `size` bấy nhiêu. Nói thêm: vẽ một lần lúc mở game, dùng lại cho mọi khối, phải `Dispose`.
-
-2. **Giao diện vừa màn hình ngang lẫn dọc bằng cách nào?**
-   Gợi ý: `CanvasScaler` khớp theo cạnh ngắn; `Arrange` so hai cách xếp HUD và chọn cách cho bãi xe to hơn, rồi trả về vùng trống để camera tự vừa. Kể 960x600: hai góc 1139, một hàng 1122.
-
-3. **Sao dựng UI bằng code mà không dùng scene hay prefab?**
-   Gợi ý: hình toàn khối lặp lại nên một hàm là đủ, diff dễ đọc, số nút theo JSON. Nói luôn cái mất: không xem trước được, người khác khó chỉnh. Làm nhóm thì chuyển sang prefab.
+**Thêm màu xe `M` = mint.** Ba chỗ: `CarColors.FromLetter` (Core), `CarPalette.Get` (thân, môi, ký hiệu), `COLORS` trong `level_solver.py`. Quên `CarPalette` thì xe màu xám. Nhớ số xe mint chia hết cho 3.
