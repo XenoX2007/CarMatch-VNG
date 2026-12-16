@@ -1,7 +1,7 @@
 # 01. Logic lõi (Assets/Scripts/Core)
 
 File: `Cell.cs`, `Direction.cs`, `Car.cs`, `GridBoard.cs`, `HoldingBar.cs`, `CarMatch.Core.asmdef`.
-Commit: `8a3a48f` (viết lần đầu), `493c3e6` (sửa sau review: `GridBoard.Cars` trả về bản sao).
+Commit: `8a3a48f` (viết lần đầu), `493c3e6` (sửa sau review: `GridBoard.Cars` trả về bản sao), `a11a684` (đổi mọi thông báo lỗi sang tiếng Anh, không đổi logic).
 
 ## 1. Mục đích
 
@@ -61,7 +61,7 @@ Một ô (X, Y). Y = 0 là hàng dưới cùng, giống file JSON, để không 
 ### `Direction` + `DirectionExtensions`
 - `ToOffset()`: Up = (0, +1), Down = (0, -1), Left = (-1, 0), Right = (+1, 0).
 - `Parse("up")`: đọc chuỗi từ JSON, bỏ khoảng trắng, không phân biệt hoa thường. Chuỗi lạ thì ném `FormatException`
-  có câu báo lỗi rõ ràng ("Dùng up/down/left/right").
+  có câu báo lỗi rõ ràng (`Invalid car direction: 'upp'. Use up/down/left/right.`).
 - Lựa chọn bị loại: `Enum.Parse`. Nó chấp nhận cả số ("2") và báo lỗi khó hiểu hơn.
 
 ### `Car` (bất biến)

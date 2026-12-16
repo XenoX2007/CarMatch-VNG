@@ -3,6 +3,7 @@
 File: `Assets/Editor/LevelIndexGenerator.cs` (chỉ chạy trong Unity Editor, không có trong bản build).
 Commit: `7bf0ee6` (viết lần đầu), `359ba0c` (build dừng khi có cảnh báo), `ef78689` (cảnh báo mọi file .json sai tên).
 Thay đổi sau đó (commit `8d18721`): gọi `LevelData.Validate()` cho từng file, và thay ký tự BOM viết thẳng trong code bằng `'\uFEFF'`.
+Commit `a11a684`: đổi mọi thông báo của script sang tiếng Anh, không đổi cách hoạt động.
 
 ## 1. Mục đích
 
@@ -38,11 +39,11 @@ Bên trong `Generate()`:
    - JSON hỏng → **cảnh báo**, bỏ file.
    - Không có `id` → **cảnh báo**, bỏ file.
    - `level.Validate()` có lỗi (xe chồng nhau, hướng "upp", có xe không bao giờ ra được, màu không chia hết cho 3...) → **cảnh báo**
-     `Bỏ qua <file>: dữ liệu màn sai (...)`, bỏ file.
-3. Nhóm theo `id`; nhóm nào có hơn 1 file → **lỗi** "Trùng id".
-4. `WarnAboutMisnamedFiles`: mỗi file `.json` không bắt đầu bằng `level_` (và không phải `index.json`) → **cảnh báo** "hãy đổi tên".
+     `Skipped <file>: invalid level data (...)`, bỏ file.
+3. Nhóm theo `id`; nhóm nào có hơn 1 file → **lỗi** `Duplicate id ...`.
+4. `WarnAboutMisnamedFiles`: mỗi file `.json` không bắt đầu bằng `level_` (và không phải `index.json`) → **cảnh báo** `... Rename the file.`
 5. Không có lỗi: sắp file theo `id`, dựng chuỗi JSON, `WriteIfChanged` (chỉ ghi khi nội dung khác file cũ). Không còn file nào → lỗi.
-6. `LogAll`: in cảnh báo (vàng), lỗi (đỏ), và dòng "Đã cập nhật" nếu có ghi.
+6. `LogAll`: in cảnh báo (vàng), lỗi (đỏ), và dòng `Updated ...` nếu có ghi.
 
 Phân biệt **lỗi** và **cảnh báo**:
 - Lỗi (trùng id, thư mục trống) = không biết thứ tự đúng → không ghi index, huỷ Play, dừng build.
@@ -67,8 +68,8 @@ Phân biệt **lỗi** và **cảnh báo**:
   nên Editor và game không bao giờ "hiểu" dữ liệu khác nhau. Script Editor dùng được `LevelData` vì `CarMatch.Core` là `autoReferenced`.
   `Validate()` bắt được (chi tiết ở mục 3 của file 02): màn không có xe; `barSize < 3`; hướng xe sai, xe ra ngoài lưới, chồng nhau hoặc đè vật cản;
   **xe kẹt vĩnh viễn** nhờ bước bóc lớp (commit `4f05e01`), với thông báo
-  `Màn {id}: N xe không bao giờ ra được (bị vật cản chắn hoặc chặn nhau vòng tròn): Car#...`; và màu có số xe không chia hết cho 3.
-  Ví dụ một file có hai xe nhìn thẳng vào nhau sẽ cho cảnh báo `Bỏ qua <file>: dữ liệu màn sai (Màn {id}: 2 xe không bao giờ ra được ...)`.
+  `Level {id}: N car(s) can never exit (blocked by an obstacle or in a blocking cycle): Car#...`; và màu có số xe không chia hết cho 3.
+  Ví dụ một file có hai xe nhìn thẳng vào nhau sẽ cho cảnh báo `Skipped <file>: invalid level data (Level {id}: 2 car(s) can never exit ...)`.
   Lưu ý: kiểm tra này không xem màn có **thắng được với số ô thanh chờ đã cho** không; việc đó vẫn do `Tools/level_solver.py` làm.
 - **Sắp theo `id`, không theo tên file**: tên file chỉ để dễ tìm; thứ tự chơi do `id` quyết định. Ví dụ AI_LOG ghi lại đã thử
   file tên `level_000.json` có `id: 99` → xếp cuối. Muốn chèn một màn giữa màn 2 và 3 thì đổi `id` là xong.
@@ -105,13 +106,13 @@ Thư mục `Assets/StreamingAssets/Levels` hiện có: `index.json`, `level_01.j
    → `WriteIfChanged` thấy giống → **không ghi**, `Written = false`. Console im lặng, Play chạy bình thường.
 
 Thử các tình huống (trên bản sao):
-- Thêm `level_06.json` có `"id": 6` → index thêm dòng `"level_06.json"` ở cuối, Console in `Đã cập nhật ...: level_01.json, ..., level_06.json.`
-- Chép `level_01.json` thành `level_01_copy.json` (vẫn `"id": 1`) → lỗi `Trùng id 1: level_01.json, level_01_copy.json.`
+- Thêm `level_06.json` có `"id": 6` → index thêm dòng `"level_06.json"` ở cuối, Console in `Updated Assets/StreamingAssets/Levels/index.json: level_01.json, ..., level_06.json.`
+- Chép `level_01.json` thành `level_01_copy.json` (vẫn `"id": 1`) → lỗi `Duplicate id 1: level_01.json, level_01_copy.json.`
   (thứ tự tên trong câu phụ thuộc thứ tự hệ điều hành trả về), Play bị huỷ, index không đổi.
-- Chép thành `bonus.json` → cảnh báo `bonus.json không có tên dạng level_*.json ...`. Play vẫn chạy (5 màn), nhưng bấm Build sẽ dừng.
-- Tạo `level_07.json` có một xe `"dir": "upp"` → cảnh báo `Bỏ qua level_07.json: dữ liệu màn sai (Màn 7: Hướng xe không hợp lệ: 'upp'. ...)`,
+- Chép thành `bonus.json` → cảnh báo `bonus.json is not named like level_*.json, so it is not in the index. Rename the file.`. Play vẫn chạy (5 màn), nhưng bấm Build sẽ dừng.
+- Tạo `level_07.json` có một xe `"dir": "upp"` → cảnh báo `Skipped level_07.json: invalid level data (Level 7: Invalid car direction: 'upp'. Use up/down/left/right.)`,
   index vẫn 5 màn, Play vẫn chạy, Build dừng. (Đã thử đúng tình huống này khi làm bản sửa `8d18721`: màn bị loại, index vẫn 5 màn.)
-- Xoá dòng `"id": 1` trong `level_01.json` → cảnh báo `Bỏ qua level_01.json: thiếu trường "id".`, index chỉ còn 4 màn; Build dừng.
+- Xoá dòng `"id": 1` trong `level_01.json` → cảnh báo `Skipped level_01.json: missing "id" field.`, index chỉ còn 4 màn; Build dừng.
 
 ## 5. Lỗi thường gặp và cách code đã chặn
 
@@ -142,8 +143,8 @@ Vì vậy sau khi thêm màn, luôn nhìn Console xem có dòng vàng `[LevelInd
    Index được sinh trong Editor (nơi đọc được thư mục) rồi đóng gói theo bản build.
 
 2. **Nếu người phỏng vấn thả `level_06.json` vào và bấm Play mà màn 6 không hiện, bạn kiểm tra gì?**
-   Gợi ý: xem Console theo thứ tự: (1) có dòng vàng `[LevelIndexGenerator]` ("sai tên" / "thiếu id" / "JSON không hợp lệ" / "dữ liệu màn sai") không;
-   (2) có lỗi "Trùng id" không (Play bị huỷ); (3) mở `index.json` xem đã có `level_06.json` chưa; (4) nếu có rồi mà vẫn không hiện, xem lỗi đỏ `[LevelLoader] Bỏ qua level_06.json: ...`
+   Gợi ý: xem Console theo thứ tự: (1) có dòng vàng `[LevelIndexGenerator]` (`is not named like` / `missing "id" field` / `invalid JSON` / `invalid level data`) không;
+   (2) có lỗi `Duplicate id` không (Play bị huỷ); (3) mở `index.json` xem đã có `level_06.json` chưa; (4) nếu có rồi mà vẫn không hiện, xem lỗi đỏ `[LevelLoader] Skipped level_06.json: ...`
    (hiếm, vì generator đã chạy cùng phép `Validate()`; thường là file bị sửa sau khi đã bấm Play). Có thể bấm `Tools/Regenerate Level Index` để chạy lại.
 
 3. **Vì sao trùng id là lỗi chặn còn file hỏng chỉ là cảnh báo khi Play?**
@@ -157,5 +158,5 @@ Vì vậy sau khi thêm màn, luôn nhìn Console xem có dòng vàng `[LevelInd
 5. **Bạn đã tìm ra và sửa lỗi nào trong phần này?**
    Gợi ý: kể lỗi "màn dữ liệu sai vẫn lọt vào build". Bản đầu chỉ đọc `id`, nên file có `dir: "upp"` vẫn vào index và build vẫn qua; chỉ khi chạy game mới bị bỏ.
    Sửa: trong `Generate()` đọc thêm `JsonUtility.FromJson<LevelData>` và gọi `Validate()`, có lỗi thì thêm vào `Warnings` với câu
-   `Bỏ qua <file>: dữ liệu màn sai (...)`; khi build, `OnPreprocessBuild` thấy cảnh báo nên dừng. Đã thử với `level_07.json` có `dir: "upp"`: màn bị loại, index vẫn 5 màn.
+   `Skipped <file>: invalid level data (...)`; khi build, `OnPreprocessBuild` thấy cảnh báo nên dừng. Đã thử với `level_07.json` có `dir: "upp"`: màn bị loại, index vẫn 5 màn.
    Nếu được hỏi bước tiếp: chạy solver C# ở đây để chặn cả màn không giải được (điểm cộng của đề).

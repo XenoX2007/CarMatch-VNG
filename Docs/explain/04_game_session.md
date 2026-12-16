@@ -6,7 +6,7 @@ File:
 - `Assets/Tests/EditMode/CarMatch.Core.Tests.asmdef`, `GameSessionTests.cs` (22 test), `LevelDataTests.cs` (8 test)
 - `Assets/Scripts/Core/LevelData.cs`: thêm bước "bóc lớp" trong `Validate()`
 
-Commit: `a762df7` (GameSession, GetCar, 22 test), `4f05e01` (bóc lớp trong `Validate`, comment trong GameSession, `LevelDataTests.cs`).
+Commit: `a762df7` (GameSession, GetCar, 22 test), `4f05e01` (bóc lớp trong `Validate`, comment trong GameSession, `LevelDataTests.cs`), `a11a684` (đổi thông báo sang tiếng Anh, không đổi luật).
 
 ## 1. Mục đích
 
@@ -51,7 +51,7 @@ flowchart TD
 ### Ba enum
 - `GameState`: `Playing`, `Won`, `Lost`.
 - `LoseReason`: `None`, `BarFull` (thanh vẫn đầy sau khi đã xoá bộ ba), `NoMoves` (còn xe mà không xe nào ra được, hoặc bãi trống mà thanh còn xe lẻ).
-  Tách hai lý do để màn thua hiện câu khác nhau ("Hết chỗ đỗ" và "Hết đường đi").
+  Tách hai lý do để màn thua hiện câu khác nhau (ví dụ "Bar full" và "No moves left"; chữ trong game là tiếng Anh).
 - `TapOutcome`: `Ignored`, `InvalidCar`, `Blocked`, `Exited`. Phần hình ảnh chỉ cần `switch` trên giá trị này để chọn animation.
 
 ### `TapResult`: gói dữ liệu cho animation
@@ -106,7 +106,7 @@ Màn đã qua `Validate()` thì không bị kẹt từ đầu (xem bước bóc 
 
 ### Bước "bóc lớp" trong `LevelData.Validate()` (commit `4f05e01`)
 Dựng thử bãi, rồi lặp: lấy mọi xe đang ra được (`GetMovableCars`), gỡ hết, lặp lại tới khi không gỡ được xe nào nữa. Bỏ qua thanh chờ.
-Nếu còn sót xe thì báo lỗi `Màn {id}: N xe không bao giờ ra được (bị vật cản chắn hoặc chặn nhau vòng tròn): Car#...; Car#....`
+Nếu còn sót xe thì báo lỗi `Level {id}: N car(s) can never exit (blocked by an obstacle or in a blocking cycle): Car#...; Car#....`
 - Vì sao đúng: một xe đã ra được thì mãi ra được (gỡ xe khác chỉ làm đường thoáng hơn), nên thứ tự gỡ không quan trọng. Xe còn sót là xe
   kẹt vĩnh viễn: đường ra có vật cản, hoặc các xe chặn nhau thành vòng (hai xe đối đầu là vòng nhỏ nhất).
 - Giống hệt `layers()` trong `level_solver.py`.

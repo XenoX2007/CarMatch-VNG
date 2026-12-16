@@ -1,7 +1,7 @@
 # 02. Nạp màn chơi (LevelData, LevelLoader, index.json)
 
 File: `Assets/Scripts/Core/LevelData.cs`, `Assets/Scripts/Game/LevelLoader.cs`, `Assets/StreamingAssets/Levels/index.json`.
-Commit: `6d8df65` (viết lần đầu), `493c3e6` (sửa sau review), `359ba0c` (chỉ sửa comment: index.json là file sinh tự động), `8d18721` (thay ký tự BOM viết thẳng trong `TrimStart` bằng `'\uFEFF'`). `4f05e01` thêm bước bóc lớp vào `LevelData.Validate()`.
+Commit: `6d8df65` (viết lần đầu), `493c3e6` (sửa sau review), `359ba0c` (chỉ sửa comment: index.json là file sinh tự động), `8d18721` (thay ký tự BOM viết thẳng trong `TrimStart` bằng `'\uFEFF'`). `4f05e01` thêm bước bóc lớp vào `LevelData.Validate()`. `a11a684` đổi mọi thông báo và tên màn sang tiếng Anh.
 
 ## 1. Mục đích
 
@@ -62,15 +62,15 @@ Các bước bằng lời:
   với `JsonUtility`, kể cả cho phần tử trong mảng. Nhờ vậy file màn có thể bỏ `"length": 2` cho gọn.
 - **`CreateBoard()`**: đổi `CarData` thành `Car` (Id = vị trí trong mảng), đổi `dir` bằng `DirectionExtensions.Parse`, rồi `new GridBoard(...)`.
   Mọi lỗi (`ArgumentException` từ `Car`/`GridBoard`, `FormatException` từ `Parse` hoặc xe null) được bọc lại thành **một loại**
-  `FormatException` có tiền tố `"Màn {id}: ..."`. Trước review, lỗi hướng xe sai (`FormatException`) không được bọc nên thiếu số màn,
+  `FormatException` có tiền tố `"Level {id}: ..."`. Trước review, lỗi hướng xe sai (`FormatException`) không được bọc nên thiếu số màn,
   và chỗ gọi phải bắt hai loại lỗi.
 - Mỗi lần chơi lại gọi lại `CreateBoard()` để có bãi mới tinh; `LevelData` không bị thay đổi khi chơi.
 - **`Validate()`**: trả về **danh sách** lỗi thay vì ném lỗi đầu tiên, để người làm màn thấy hết lỗi một lần. Kiểm tra 5 điều, theo thứ tự:
-  1. Có ít nhất một xe (`Màn không có xe nào.`).
-  2. `barSize >= 3` (`barSize = 2, phải >= 3.`).
+  1. Có ít nhất một xe (`The level has no cars.`).
+  2. `barSize >= 3` (`barSize = 2, must be >= 3.`).
   3. Dựng thử bãi bằng `CreateBoard()`: bắt mọi lỗi hướng xe, xe ra ngoài lưới, xe chồng nhau hoặc đè vật cản, kích thước lưới sai.
   4. **Bóc lớp** (thêm ở commit `4f05e01`, chỉ chạy khi bước 3 dựng được bãi): lặp lại "gỡ mọi xe đang ra được" tới khi không gỡ được nữa, bỏ qua thanh chờ.
-     Còn sót xe thì báo `Màn {id}: N xe không bao giờ ra được (bị vật cản chắn hoặc chặn nhau vòng tròn): Car#...; Car#....`
+     Còn sót xe thì báo `Level {id}: N car(s) can never exit (blocked by an obstacle or in a blocking cycle): Car#...; Car#....`
      Ví dụ: xe có vật cản trên đường ra, hoặc hai xe nhìn thẳng vào nhau. Cách làm giống `layers()` của solver; chi tiết ở file 04.
   5. **Mỗi màu có số xe chia hết cho 3** (nếu không, sẽ luôn còn xe thừa trên thanh chờ và màn không bao giờ thắng được).
 
@@ -93,8 +93,8 @@ Các bước bằng lời:
   `Abort` được đưa về main thread mới chạy, vì API Unity chỉ được gọi trên main thread. Trước review thiếu tham số này.
   Sau đó: huỷ thì ném `OperationCanceledException`, request thất bại thì ném lỗi kèm URL, thành công thì trả chữ đã bỏ ký tự BOM
   (file lưu "UTF-8 with BOM" từ Notepad sẽ có ký tự này ở đầu, `JsonUtility` không đọc được).
-- **`Parse`**: `JsonUtility.FromJson` ném `ArgumentException` khi JSON sai cú pháp → bọc thành `FormatException("JSON không hợp lệ")`.
-  Sau đó gọi `Validate()`, nối mọi lỗi bằng `" | "`. Thiếu `name` thì tự đặt `"Màn {id}"`.
+- **`Parse`**: `JsonUtility.FromJson` ném `ArgumentException` khi JSON sai cú pháp → bọc thành `FormatException("Invalid JSON: ...")`.
+  Sau đó gọi `Validate()`, nối mọi lỗi bằng `" | "`. Thiếu `name` thì tự đặt `"Level {id}"`.
 - `LoadLevelAsync(file)`: nạp một file lẻ (dùng khi test một màn), ném lỗi thay vì bỏ qua.
 
 Lựa chọn bị loại:
@@ -110,7 +110,7 @@ Lựa chọn bị loại:
 
 1. `GetUrl("level_01.json")` trên Editor Windows ra dạng `file:///C:/Users/.../Assets/StreamingAssets/Levels/level_01.json`;
    trên WebGL ra dạng `https://<trang game>/StreamingAssets/Levels/level_01.json`.
-2. Tải về được chữ JSON. `JsonUtility.FromJson<LevelData>` cho: `id = 1`, `name = "Làm quen"`, `width = 5`, `height = 5`, `barSize = 7`,
+2. Tải về được chữ JSON. `JsonUtility.FromJson<LevelData>` cho: `id = 1`, `name = "First Steps"`, `width = 5`, `height = 5`, `barSize = 7`,
    6 phần tử `cars`, `obstacles` rỗng.
 3. `Validate()`:
    - Có 6 xe: đạt. `barSize = 7 >= 3`: đạt.
@@ -124,18 +124,18 @@ Thử làm hỏng để thấy lỗi (nhớ khôi phục file sau khi thử). L�
 `LevelIndexGenerator` (file 03) chạy **trước**, gọi cùng `Validate()`, và loại file hỏng khỏi `index.json`. Vì vậy Console chỉ hiện
 **cảnh báo vàng của generator**, còn `LevelLoader` hoàn toàn không đọc file đó (không có dòng đỏ `[LevelLoader]`):
 - Đổi xe đầu thành `"dir": "upp"` → `Parse` ném `FormatException`, `CreateBoard` bọc lại thành lỗi có số màn. Console:
-  `[LevelIndexGenerator] Bỏ qua level_01.json: dữ liệu màn sai (Màn 1: Hướng xe không hợp lệ: 'upp'. Dùng up/down/left/right.)`
+  `[LevelIndexGenerator] Skipped level_01.json: invalid level data (Level 1: Invalid car direction: 'upp'. Use up/down/left/right.)`
   Game chạy với 4 màn còn lại.
 - Đổi xe 4 thành `"x": 4` → xe chiếm (4,4) và (3,4), không ra ngoài lưới, không đè xe nào, nên vẫn hợp lệ (chỉ là màn khác đi).
   Đổi thành `"x": 5` → ô (5,4) nằm ngoài lưới 5x5 → Console:
-  `[LevelIndexGenerator] Bỏ qua level_01.json: dữ liệu màn sai (Màn 1: Car#4 blue (5,4) Left len 2 có ô (5,4) nằm ngoài lưới 5x5.)`
+  `[LevelIndexGenerator] Skipped level_01.json: invalid level data (Level 1: Car#4 blue (5,4) Left len 2 has cell (5,4) outside the 5x5 grid.)`
 - Xoá một xe blue → Console:
-  `[LevelIndexGenerator] Bỏ qua level_01.json: dữ liệu màn sai (Màu 'blue' có 2 xe, không chia hết cho 3.)`
+  `[LevelIndexGenerator] Skipped level_01.json: invalid level data (Color 'blue' has 2 cars, not a multiple of 3.)`
 
 Sau mỗi lần thử như trên, `index.json` bị ghi lại còn 4 màn (git báo file đổi). Khôi phục `level_01.json` xong phải **bấm Play lại**
 hoặc chạy `Tools/Regenerate Level Index` để index về đủ 5 màn như cũ.
 
-Dòng đỏ `[LevelLoader] Bỏ qua level_01.json: ...` (nội dung sau dấu hai chấm giống phần trong ngoặc ở trên) chỉ xuất hiện khi index **vẫn liệt kê**
+Dòng đỏ `[LevelLoader] Skipped level_01.json: ...` (nội dung sau dấu hai chấm giống phần trong ngoặc ở trên) chỉ xuất hiện khi index **vẫn liệt kê**
 file hỏng: ví dụ sửa file trực tiếp trên server của bản WebGL. Còn khi nạp file lẻ bằng `LoadLevelAsync`, lỗi được ném ra (`FormatException`) thay vì in dòng này.
 
 ## 5. Lỗi thường gặp và cách code đã chặn
@@ -149,7 +149,7 @@ file hỏng: ví dụ sửa file trực tiếp trên server của bản WebGL. C
 | Màn tải xong sai thứ tự vì tải song song | Gửi song song nhưng chờ theo thứ tự index |
 | Rò `UnityWebRequest` (không giải phóng request) | `finally` Dispose tất cả; request lỗi lúc tạo được Dispose ngay (sửa ở `493c3e6`) |
 | Huỷ từ thread khác gọi `Abort` ngoài main thread | `useSynchronizationContext: true` (sửa ở `493c3e6`) |
-| Lỗi hướng xe không có số màn, chỗ gọi phải bắt nhiều loại lỗi | `CreateBoard` bọc mọi lỗi thành `FormatException("Màn {id}: ...")` (sửa ở `493c3e6`) |
+| Lỗi hướng xe không có số màn, chỗ gọi phải bắt nhiều loại lỗi | `CreateBoard` bọc mọi lỗi thành `FormatException("Level {id}: ...")` (sửa ở `493c3e6`) |
 | Số xe mỗi màu không chia hết cho 3 → màn không thể thắng | `Validate` báo lỗi |
 | Có xe không bao giờ ra được (vật cản chắn, hai xe đối đầu) → màn không thể thắng | Bước bóc lớp trong `Validate` báo lỗi (commit `4f05e01`) |
 | Nuốt mất việc huỷ, tưởng là lỗi dữ liệu | `catch (OperationCanceledException) { throw; }` đứng trước `catch (Exception)` |
@@ -160,7 +160,7 @@ file hỏng: ví dụ sửa file trực tiếp trên server của bản WebGL. C
    Gợi ý: chép `level_05.json` thành `level_06.json`, sửa `"id": 6`, `name`, xe; chạy
    `python Tools/level_solver.py Assets/StreamingAssets/Levels/level_06.json` để chắc chắn giải được; bấm Play.
    `LevelIndexGenerator` tự thêm file vào `index.json`, `LevelLoader` nạp nó, không sửa dòng code nào. Nhớ: tên phải dạng `level_*.json`, id không trùng,
-   mỗi màu bội số của 3. Nếu dữ liệu sai, Console báo rõ dòng `Bỏ qua level_06.json: ...`.
+   mỗi màu bội số của 3. Nếu dữ liệu sai, Console báo rõ dòng `Skipped level_06.json: ...`.
    **Mẹo cho buổi phỏng vấn:** thêm màn xong, bấm Play rồi nhìn ngay Console xem có dòng vàng `[LevelIndexGenerator]` không.
    Lúc Play, file sai tên, JSON hỏng hay dữ liệu sai chỉ hiện cảnh báo vàng, Play vẫn chạy với các màn còn lại (có chủ ý: một file lỗi không chặn
    việc thử các màn khác). Nên nếu không nhìn Console, bạn sẽ chỉ thấy "màn 6 không có" mà không biết vì sao.
