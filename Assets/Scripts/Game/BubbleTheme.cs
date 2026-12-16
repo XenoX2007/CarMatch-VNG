@@ -31,8 +31,8 @@ namespace CarMatch.Game
         public static readonly Color Hill = Hex(0x5DBDF5);
         public static readonly BubbleColors Lot = new BubbleColors(Hex(0xEAF6FF), Hex(0xB4DAF2));
         public static readonly Color Cell = Hex(0xD2EAFB);
-        public static readonly BubbleColors Wall = new BubbleColors(Hex(0xFFFFFF), Hex(0xC2D7EA));
-        public static readonly Color WallGloss = Hex(0xE4F1FB);
+        public static readonly BubbleColors Wall = new BubbleColors(Hex(0x6B7AA8), Hex(0x48568A));
+        public static readonly Color WallGloss = Hex(0x98A5CC);
         public static readonly BubbleColors Road = new BubbleColors(Hex(0x4B5A92), Hex(0x344071));
         public static readonly Color RoadLine = Hex(0xFFE27A);
         public static readonly BubbleColors Garage = new BubbleColors(Hex(0xB79CFF), Hex(0x8B6BE8));

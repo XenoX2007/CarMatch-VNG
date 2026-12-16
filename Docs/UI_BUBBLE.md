@@ -19,7 +19,7 @@ Không dùng gradient, shader riêng, post-processing hay ảnh tải về.
 | Bubble nền | trắng α 0,22–0,30 | | | 8–12 vòng tròn trôi chậm |
 | Lot (bãi) | #EAF6FF | #B4DAF2 | | Khung bãi |
 | Cell (ô trống) | #D2EAFB | | | Ô không có gì |
-| Wall | #FFFFFF | #C2D7EA | | Tường (khối mây trắng) |
+| Wall | #6B7AA8 | #48568A | | Tường (khối xanh xám đậm; bản đầu màu trắng bị chìm vào bãi) |
 | Road | #4B5A92 | #344071 | | Đường, vạch #FFE27A |
 | Ink | #24265A | | | Chữ thường, icon |
 | Ink nhạt | #4A4E86 | | | Chữ phụ |
@@ -87,7 +87,7 @@ TextMesh không tự đổi màu sang linear: gán `color = Ink.linear` để ch
 - Bị chặn: mọi phần pha 45% về màu Cell (#D2EAFB) (thay cho pha xám tối hiện tại), đèn #8E94AC, không quầng.
 - Hướng "xuống màn hình" khi dựng: `transform.InverseTransformDirection(Vector3.down)`, tính một lần lúc tạo xe.
 
-**Tường**: khối mây trắng có môi #C2D7EA và vệt bóng #E4F1FB.
+**Tường**: khối xanh xám đậm có môi #48568A và vệt bóng #98A5CC; đậm hơn hẳn bãi và mọi xe bị chặn để đọc ngay là "không đi được".
 
 **Garage**: vòm tròn (bo 48% trên, 22% dưới) màu Garage, cửa Ink phía miệng, huy hiệu pill trắng ở giữa chứa số (Ink, Fredoka đậm). Hết xe: màu nhạt, số #6E6A8A. Khi nhả xe: huy hiệu nảy scale 1,25→1 (0,2 s OutBack).
 
@@ -97,7 +97,7 @@ TextMesh không tự đổi màu sang linear: gán `color = Ink.linear` để ch
 - Còn 1 chỗ: ô #FFE0E5, viền khay #FF5D73 nhấp nháy 0,3 s (giữ logic cảnh báo hiện có, chỉ đổi màu).
 - Ghép 3: 3 xe scale 1→1,2→0, nổ 8 bong bóng nhỏ cùng màu (dùng lại `Burst`).
 
-**Nền**: màu Sky + 8–12 bong bóng trắng (sprite tròn) kích thước 0,3–1,5 ô, trôi lên 0,2 ô/s, lắc ngang nhẹ, ra khỏi màn thì quay lại dưới. Sorting order thấp nhất.
+**Nền**: màu Sky + 8–12 bong bóng trắng (sprite tròn) kích thước 0,3–1,5 ô, trôi lên 0,2 ô/s, lắc ngang nhẹ, ra khỏi màn thì quay lại dưới. Sorting order thấp nhất. Ở màn bắt đầu bong bóng đứng yên, vào chơi mới trôi.
 
 **Panel (thắng, thua, chọn màn)**: overlay Ink α 0,55 → panel trắng (môi #B9D3EA) → ribbon (nút Primary/Danger/Info không bấm được) đè mép trên. Bật lên scale 0,7→1, OutBack, 0,25 s (đã có).
 - Thắng: ribbon "Level Complete!" xanh lá, huy hiệu tròn vàng có dấu tích, chữ "All cars parked!", nút "Next Level" (màn cuối: "Play Again"), nút phụ "Levels". Pháo giấy dùng 6 màu xe.
@@ -123,7 +123,7 @@ TextMesh không tự đổi màu sang linear: gán `color = Ink.linear` để ch
 ## 8. Giấy phép và khác game gốc
 
 - Không dùng ảnh, font hay âm thanh tải về ngoài Fredoka (OFL). Repo public vẫn hợp lệ, kèm `OFL.txt`.
-- Khác hình game gốc: bảng màu trời và kẹo riêng, xe khối tròn có ký hiệu, garage là vòm tím có huy hiệu số, tường là khối mây; không lấy bố cục, icon hay màu của Car Match.
+- Khác hình game gốc: bảng màu trời và kẹo riêng, xe khối tròn có ký hiệu, garage là vòm tím có huy hiệu số, tường là khối xanh xám; không lấy bố cục, icon hay màu của Car Match.
 
 ## 9. Kiểm tra khi xong
 
