@@ -47,7 +47,7 @@ Bên trong `Generate()`:
 6. `LogAll`: in cảnh báo (vàng), lỗi (đỏ), và dòng `Updated ...` nếu có ghi.
 
 Phân biệt **lỗi** và **cảnh báo**:
-- Lỗi (trùng id, thư mục trống) = không biết thứ tự đúng → không ghi index, huỷ Play, dừng build.
+- Lỗi (trùng id, không có thư mục, hoặc **không còn màn hợp lệ nào**) = không có index đúng để ghi → không ghi index, huỷ Play, dừng build.
 - Cảnh báo (file hỏng, thiếu id, dữ liệu màn sai, sai tên) = vẫn ghi index với các file tốt, vẫn cho Play để làm việc tiếp, nhưng **dừng build**
   để bản nộp không bị thiếu màn mà không ai biết (thêm ở `359ba0c`).
 

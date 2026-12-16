@@ -15,6 +15,7 @@ File (đều trong `Assets/Scripts/Game/`):
 | `GameHud.cs` | Màn hình bắt đầu, tiêu đề, gợi ý, nút, bảng kết quả, bảng chọn màn |
 | `PressScale.cs` | Nút lún khi nhấn, nảy lại khi thả |
 | `GameSounds.cs` | Âm thanh, xem [file 08](08_am_thanh.md) |
+| `TapHint.cs` | Mũi tên nhún chỉ vào một xe, chỉ ở màn 1 |
 | `ShapeSprites.cs` | Vẽ ô bo góc và 6 ký hiệu bằng code (không có file ảnh) |
 | `CarPalette.cs` | Đổi tên màu thành màu hiển thị và ký hiệu trên nóc xe |
 
@@ -32,7 +33,7 @@ chơi lại và chọn màn. Nguyên tắc xuyên suốt: **lớp hiển thị k
 1. `GameHud.Awake()` gắn sự kiện cho các nút, ẩn tiêu đề và các bảng.
 2. `GameController.Start()` tạo `ShapeSprites` và `GameSounds`, nghe các nút và `TapArea`, hiện "Loading levels...".
 3. `await LevelLoader.LoadAllAsync(...)` ([file 02](02_level_loader.md)). Không có màn nào thì hiện "No playable levels."; file lỗi thì hiện lỗi, các màn khác vẫn chơi được.
-4. `hud.BuildLevelButtons(...)`, rồi `StartLevel(0)`: tạo `GameSession`, `BoardView`, chỉnh camera.
+4. `hud.BuildLevelButtons(...)`, rồi `StartLevel(0)`: tạo `GameSession`, `BoardView`, mũi tên `TapHint` (chỉ màn đầu), chỉnh camera.
 5. `hud.ShowStart()` phủ màn hình bắt đầu lên trên: tên game (`Application.productName`) và "Tap to Start". Chạm thì màn hình này tắt, màn 1 đã sẵn bên dưới.
    Lần chạm này cũng giúp trình duyệt cho phép phát tiếng ([file 08](08_am_thanh.md)).
 
@@ -49,6 +50,7 @@ sequenceDiagram
     T->>G: Pressed → OnPressed(vị trí pixel)
     G->>B: ScreenToWorldPoint, rồi WorldToCell
     B-->>G: Cell
+    G->>B: IsCarLeavingGarage(cell)? Có thì bỏ qua lần chạm
     G->>S: Tap(cell)
     S-->>G: TapResult (luật đã xong)
     G->>B: Play(result, Bar)
@@ -80,6 +82,7 @@ Từ lúc nhấn tới `Play` xong **trong cùng một khung hình**. Phần di�
   1. **`_cars`**: danh sách hình riêng.
   2. **`_matched`**: các xe luật đã xoá nhưng hình chưa nổ.
   3. **`ToVisualIndex`**: đổi vị trí của luật sang vị trí trên hình bằng cách không đếm các xe trong `_matched` (ví dụ ở mục 4).
+     Xe mới luôn đứng **sau** bộ ba đang chờ nổ, để bộ ba không bị đẩy sang phải ngay trước khi nổ. Ví dụ bộ ba xanh chờ nổ, luật nói xe đỏ mới ở vị trí 0: trên hình nó vào vị trí 3.
   4. **`PopWhenReady`**: đợi đủ cả 3 xe nằm yên rồi mới cho nổ.
 - Lựa chọn bị loại: khoá chạm tới khi animation xong. Dễ viết hơn nhưng game bị ì, trái yêu cầu "điều khiển mượt".
 
@@ -108,10 +111,16 @@ và không thêm phụ thuộc khi sát hạn. Đánh đổi: thư viện có s�
 - **`Play`** dựng lối đi: ô của chính xe, các ô trong `Path`, rồi **thêm một ô mặt đường** (y = -1) mà luật không biết tới.
   Bắt đầu từ ô của chính xe để xe còn đang chui khỏi garage phải ra hết cửa rồi mới rẽ, không cắt chéo qua tường.
 - **`RefreshCars`** chạy sau mỗi nước đi: hỏi `CanExit` từng xe để bật/tắt đèn. Một nước đi có thể mở lối cho nhiều xe.
+- **`IsCarLeavingGarage`**: xe vừa được garage nhả, còn đang chui ra (0,2 giây), thì `GameController.OnPressed` bỏ qua lần chạm vào nó.
+  Lý do: chạm đúp lỡ tay sẽ lấy luôn xe thứ hai khi người chơi chưa kịp thấy màu, mất oan một chỗ trên thanh.
+  **Vì sao chặn ở lớp hiển thị chứ không ở Core?** Với luật, xe đã ở ô trước cửa và lấy được ngay; "chưa kịp thấy" là chuyện của hình và thời gian, mà Core không biết thời gian. Nhờ vậy solver và test không đổi.
+  Các xe khác vẫn chạm được bình thường trong lúc đó.
+- **`ShowTapHint`**: ở màn đầu, một mũi tên nhún dưới cột của xe ra được đầu tiên trong danh sách. Lấy được xe đầu tiên thì mũi tên biến mất.
 - Garage tra bằng `Dictionary<Garage, GarageView>`, xe tra bằng `Id`.
 
 ### `CarView`
-- **Sáng/tối**: xe ra được thì sáng và bật đèn; xe bị chặn thì tối còn 62% và tắt đèn (tương đương xe mở/nhắm mắt ở game gốc). Vừa được mở lối thì phồng nhẹ 8% (`Ease.Bump`).
+- **Sáng/tối**: xe ra được thì sáng và bật đèn; xe bị chặn thì pha một nửa với màu xám xanh (`BlockedTint`, `BlockedFade` = 0,5) và tắt đèn (tương đương xe mở/nhắm mắt ở game gốc).
+  Trước đây nhân màu với 0,62 cho tối đi, nhưng vàng thành ô-liu, cam thành nâu, khó nhận màu. Pha với xám thì xe nhạt đi mà vẫn nhận ra màu, và người chơi cần biết màu để tính trước. Vừa được mở lối thì phồng nhẹ 8% (`Ease.Bump`).
 - **`DriveOut`**: tween theo **quãng đường**, không theo từng đoạn. Cộng chiều dài cả lối, `Ease.SoftIn` cho biết đã đi bao nhiêu phần quãng đường, rồi đổi quãng đường đó thành một điểm trên đường gấp khúc.
   Nhờ vậy xe tăng tốc một mạch qua các khúc cua; nếu tween từng đoạn riêng thì tới mỗi góc xe lại lấy đà từ đầu.
   Thời gian chạy = `Clamp(length / DriveSpeed, MinDriveTime, MaxDriveTime)`: trung bình 16 ô/giây, ngắn nhất 0,14 giây (lối 1 ô vẫn kịp nhìn thấy), dài nhất 0,45 giây (lối dài không bắt người chơi đợi).
@@ -120,7 +129,7 @@ và không thêm phụ thuộc khi sát hạn. Đánh đổi: thư viện có s�
 - **Lún khi đỗ**: vừa tới nơi thì bè ngang 14% và thấp xuống 14% rồi trở lại, và gọi `onParked` để phát tiếng đúng lúc chạm thanh.
 - **Ghép 3 (`Pop`)** gồm ba bước: nhấc lên (0,08 giây), chụm về giữa bộ ba nhanh dần (0,14 giây), co lại rồi biến mất (0,08 giây). Tổng 0,3 giây.
 - **`LeaveGarage`**: xe hiện ra ở garage rồi trượt xuống ô trước cửa. Nó giữ lớp vẽ 10, thấp hơn garage (12), nên trông như chui ra từ dưới mái. Xe đang chạy ra ở lớp 20, trên tất cả.
-- **`StartMove`** thay chuyển động cũ và chạy tiếp từ vị trí hiện tại, nên không giật khi chạm xe đang chui khỏi garage.
+- **`StartMove`** thay chuyển động cũ và chạy tiếp từ vị trí hiện tại, nên không giật. Hiện chạm xe đang chui khỏi garage bị bỏ qua, nhưng hàm này vẫn đúng nếu sau này bỏ phần chặn đó.
 - **Hai "kênh" chuyển động**: `_move` cho vị trí thật của xe; `_reaction` (lắc, phồng, lún) chỉ tác động lên đối tượng con `_visual`. Nhờ vậy lắc không làm lệch vị trí thật.
 - **Trượt trên thanh không phụ thuộc fps** (chỉ khi đã đỗ và không có chuyển động khác). Không dùng tween vì đích đổi liên tục, không có điểm bắt đầu và kết thúc cố định: `Lerp(vị trí, đích, 1 - e^(-16*dt))`. Phần đường còn lại sau mỗi khung hình là `e^(-16*dt)`; nhân dồn lại chỉ phụ thuộc tổng thời gian.
   Cách hay gặp `Lerp(a, b, k*dt)` cho kết quả khác nhau giữa máy 30 fps và 144 fps.
@@ -128,7 +137,7 @@ và không thêm phụ thuộc khi sát hạn. Đánh đổi: thư viện có s�
 
 ### `GarageView`
 Hiện số xe còn lại, **không** hiện màu. Hết xe thì cửa đổi sang màu đóng, số là 0, nhưng hình vẫn nằm đó vì garage vẫn chắn ô.
-Số dùng `TextMesh` với font có sẵn `LegacyRuntime.ttf`; chỉ có chữ số nên không gặp lỗi thiếu dấu tiếng Việt ([file 05](05_boot_webgl.md)).
+Số dùng `TextMesh` với font có sẵn `LegacyRuntime.ttf`; chỉ có chữ số nên không gặp lỗi thiếu dấu tiếng Việt ([file 05](05_build_webgl.md)).
 
 ### `HoldingBarView`: xếp chỗ và báo nguy hiểm
 - **`Layout`**: mỗi xe cách nhau 1 ô. Chạm nhanh thì danh sách hình có thể dài hơn 7 (xe chờ nổ cộng xe mới); khi đó khoảng cách co lại để xe đầu và xe cuối vẫn ở hai chỗ ngoài cùng của khay.
@@ -161,7 +170,7 @@ bốn màu sau (pink, cyan, brown, white) dùng lại. Ký hiệu trên xe sáng
 
 ### `TapArea`, `GameHud`, `PressScale`
 - `TapArea` là `Image` trong suốt nằm dưới mọi nút, dùng chung EventSystem. Nút và bảng tự che bãi xe; mỗi ngón tay là một sự kiện riêng. Báo ngay lúc nhấn xuống. Chỉ nhận nút Left, vì trên web chuột phải mở menu trình duyệt.
-- `GameHud` chỉ hiện chữ và báo nút nào được bấm. Nút **Menu** mở bảng chọn màn, trong đó có nút bật/tắt tiếng. Hàm `OnClick` gắn chung tiếng bấm cho mọi nút, làm việc trước rồi mới phát tiếng. Nút chọn màn sinh theo số màn đọc được, nên có màn 6 thì tự có nút thứ 6.
+- `GameHud` chỉ hiện chữ và báo nút nào được bấm. Nút **Menu** (trên tiêu đề và trong bảng kết quả) mở bảng chọn màn, trong đó có nút bật/tắt tiếng. Hàm `OnClick` gắn chung tiếng bấm cho mọi nút, làm việc trước rồi mới phát tiếng. Nút chọn màn sinh theo số màn đọc được, nên có màn 6 thì tự có nút thứ 6.
 - `PressScale`: nhấn thì nút nhỏ còn 94%, thả thì nảy lại. Nút có thể bị tắt ngay khi được bấm (ví dụ "Next Level"), coroutine dừng theo, nên `OnDisable` trả về cỡ gốc; nếu không, lần sau nút hiện ra vẫn bị nhỏ.
 
 ## 4. Ví dụ chạy tay với level_01.json
@@ -176,7 +185,9 @@ bốn màu sau (pink, cyan, brown, white) dùng lại. Ký hiệu trên xe sáng
 | 1920x1080 | 190/1080 = 0,176 | 7,55 / 0,824 = **9,16** | 8,3 / 1,778 = 4,67 | 4,58 |
 | 1080x1920 | 190/1920 = 0,099 | 7,55 / 0,901 = 8,38 | 8,3 / 0,5625 = **14,76** | 7,38 |
 
-**Chạm xe bị chặn.** Nhấn vào điểm (0; 0,5): x = floor(0 + 1,5) = 1, y = floor(0,5 + 2) = 2 → ô (1,2), xe 4. `Tap` trả `Blocked` → xe lắc 0,18 giây và có tiếng trầm. Xong.
+**Chạm xe bị chặn.** Nhấn vào điểm (0; 0,5): x = floor(0 + 1,5) = 1, y = floor(0,5 + 2) = 2 → ô (1,2), xe 4. `Tap` trả `Blocked` → xe lắc ngang 0,12 ô trong 0,18 giây và có tiếng trầm. Xong.
+
+**Mũi tên chỉ dẫn.** `GetMovableCars()` trả xe 9, 10, 11; xe đầu tiên là 9 ở (0,0), nên mũi tên nằm trên mặt đường ở (-1; -2,5), nhún lên tối đa 0,22 ô. Người chơi không bắt buộc lấy đúng xe đó.
 
 **Nước đầu (2,0).** Nhấn (1; -1,5) → ô (2,0), xe 11. `Path` rỗng, nên lối chỉ gồm ô của xe và điểm mặt đường (1; -2,5): dài 1 ô. 1/16 = 0,06 giây, nhỏ hơn mức thấp nhất nên chạy 0,14 giây, rồi bay vào thanh 0,2 giây và lún nhẹ.
 `RefreshCars`: xe 8 ở (2,1) sáng lên và phồng nhẹ.
@@ -203,7 +214,10 @@ Số 3 là lúc sau nước 9, thanh có R R B. Nếu thua, bảng hiện ví d�
 | Phải chờ animation mới chạm tiếp được | Luật xong ngay, hình diễn sau |
 | Chạm nhanh làm xe chèn sai chỗ | `ToVisualIndex` không đếm xe chờ nổ |
 | Bộ ba nổ khi xe thứ ba chưa tới | `PopWhenReady` đợi cả 3 |
-| Chạm xe vừa được garage nhả, xe cắt chéo qua tường | `route` bắt đầu từ ô của chính xe |
+| Chạm đúp lấy luôn xe garage vừa nhả khi chưa kịp thấy màu | `IsCarLeavingGarage` trong `OnPressed` |
+| Xe bắt đầu chạy khi chưa đúng tâm ô thì cắt chéo qua tường | `route` bắt đầu từ ô của chính xe |
+| Xe mới đẩy bộ ba sang bên ngay trước khi nổ | `ToVisualIndex` xếp xe mới sau bộ ba |
+| Xe bị chặn khó nhận ra màu | Pha xám thay vì nhân tối |
 | Bảng "Game Over" đè lên ván mới | Dừng `_resultRoutine` trong `StartLevel` |
 | Bảng kết quả hiện khi xe còn bay | Đợi `IsBusy` |
 | Bấm nút mà xe phía dưới cũng chạy | `TapArea` nằm dưới các nút trong cùng EventSystem |
@@ -231,7 +245,9 @@ Số 3 là lúc sau nước 9, thanh có R R B. Nếu thua, bảng hiện ví d�
 | Nhiều hay ít mảnh pháo giấy | Các số trong `Burst.Play(...)` ở `BoardView.Celebrate` và `OnTrioPopped`: số mảnh, tốc độ, thời gian, trọng lực |
 | Âm lượng, cao độ một tiếng | Các `Note` trong `GameSounds.Awake`, xem [file 08](08_am_thanh.md) |
 | Lắc mạnh hơn | `ShakeDistance`, `ShakeTime` |
-| Xe bị chặn tối hơn | `BlockedBrightness` |
+| Xe bị chặn nhạt hơn hay rõ hơn | `BlockedFade` (0 = giữ nguyên màu, 1 = xám hẳn), `BlockedTint` |
+| Cho chạm ngay cả khi xe đang chui khỏi garage | Bỏ điều kiện `IsCarLeavingGarage` trong `GameController.OnPressed`, hoặc giảm `GarageExitTime` |
+| Mũi tên chỉ dẫn ở màn khác | Điều kiện `index == 0` trong `StartLevel`; kiểu nhún ở đầu `TapHint.cs` |
 | Thời gian chờ bảng kết quả | `ResultDelay`, `CelebrateTime` trong `GameController.cs` |
 | Đổi sắc một màu có sẵn | Số RGB của màu đó trong `CarPalette.Get`. Màu nền, tường, đường ở đầu `BoardView.cs` |
 | Đổi tên game | `productName` trong build profile Web |

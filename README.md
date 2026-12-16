@@ -2,6 +2,8 @@
 
 Bài về nhà Builder: dựng lại cơ chế chính của **Car Match - Traffic Puzzle** bằng Unity 6.7, 5 màn, chạy trên web.
 
+![Màn 4: Hidden Cars](Docs/screenshot.png)
+
 - **Chơi:** TODO link itch.io
 - **Nhật ký dùng AI:** [AI_LOG.md](AI_LOG.md)
 
@@ -12,6 +14,7 @@ Xe tắt đèn là xe đang bị chặn. Garage chỉ cho biết còn mấy xe, 
 
 Mình chọn Car Match vì mô típ đơn giản, luật thắng/thua rõ nhất trong 3 game và dễ làm màn chơi bằng dữ liệu.
 Người chơi chỉ cần chạm, không phải kéo hay di màn hình, nên hợp với tiêu chí nhanh gọn.
+Maze Out cũng chỉ cần chạm, nhưng Car Match có hai lớp quyết định cùng lúc: mở lối nào trên bãi và giữ chỗ nào trên thanh chờ.
 
 ## 2. Làm được gì, chưa làm được gì?
 
@@ -30,15 +33,16 @@ Người chơi chỉ cần chạm, không phải kéo hay di màn hình, nên h�
 
 ## 3. Màn 5 khó hơn màn 1 ở chỗ nào? Tăng độ khó bằng cách nào?
 
-| Màn | Số xe | Màu | Garage | Chạm bừa thì thua | Chơi "tham" thì thua |
-|---|---|---|---|---|---|
-| 1. First Steps | 12 | 2 | 0 | 0% | 0% |
-| 2. Inside Out | 15 | 4 | 0 | 37% | 0% |
-| 3. Two Gates | 21 | 5 | 0 | 90% | 6% |
-| 4. Hidden Cars | 27 | 6 | 1 | 94% | 20% |
-| 5. Packed Lot | 39 | 6 | 3 | 99% | 49% |
+| Màn | Số xe | Màu | Garage | Số lớp | Chạm bừa thì thua | Chơi "tham" thì thua |
+|---|---|---|---|---|---|---|
+| 1. First Steps | 12 | 2 | 0 | 4 | 0% | 0% |
+| 2. Inside Out | 15 | 4 | 0 | 5 | 37% | 0% |
+| 3. Two Gates | 21 | 5 | 0 | 7 | 90% | 6% |
+| 4. Hidden Cars | 27 | 6 | 1 | 10 | 94% | 20% |
+| 5. Packed Lot | 39 | 6 | 3 | 12 | 99% | 49% |
 
-Hai cột cuối do solver chơi mô phỏng. "Tham" nghĩa là luôn lấy màu đang có nhiều nhất trên thanh chờ, giống cách người chơi hay làm theo phản xạ.
+"Số lớp" là số lượt bóc, mỗi lượt lấy hết xe đang ra được, cho tới khi bãi trống. Hai cột cuối do solver chơi mô phỏng. "Tham" nghĩa là luôn lấy màu đang có nhiều nhất trên thanh chờ, giống cách người chơi hay làm theo phản xạ.
+Mỗi lần chạm lấy đúng 1 xe nên số bước để thắng luôn bằng số xe. Vì vậy mình đo độ khó bằng tỉ lệ thua, không bằng số bước tối thiểu.
 
 - **Màn 1** chỉ có 2 màu nên không thể thua: người mới học cách chạm và ghép 3.
 - **Màn 5** có nhiều xe bị chặn sâu bên trong và 3 garage giấu màu. Chơi theo phản xạ thua khoảng một nửa số ván, nên phải tính trước nên mở lối nào và giữ chỗ trống trên thanh.
@@ -54,7 +58,12 @@ Hai cột cuối do solver chơi mô phỏng. "Tham" nghĩa là luôn lấy màu
 
 - Mở bằng Unity **6000.7.0f1**, scene `Assets/Scenes/Game.unity`, bấm Play.
 - Kiểm tra màn chơi: `python Tools/level_solver.py`
-- Thêm màn: định dạng và ví dụ ở [Docs/LUAT_V3.md](Docs/LUAT_V3.md).
+- **Thêm màn 6:**
+  1. Tạo `Assets/StreamingAssets/Levels/level_06.json` theo mẫu ở [Docs/LUAT_V3.md](Docs/LUAT_V3.md).
+  2. Bấm Play: `index.json` tự cập nhật. Màn sai dữ liệu thì bị bỏ qua và Console nói rõ lý do; trùng `id` thì Play bị huỷ.
+  3. Chạy `python Tools/level_solver.py` để biết màn giải được và khó cỡ nào.
+
+  Với bản web đã build thì thả file vào `StreamingAssets/Levels` và tự thêm tên file vào `index.json`.
 - Code: `Assets/Scripts/Core` là luật (C# thuần), `Assets/Scripts/Game` là hiển thị, âm thanh và nạp màn. Giải thích chi tiết ở [Docs/explain](Docs/explain).
 
 **Tài nguyên:** không dùng hình, âm thanh, code hay màn chơi của game gốc. Chữ dùng font có sẵn của Unity.

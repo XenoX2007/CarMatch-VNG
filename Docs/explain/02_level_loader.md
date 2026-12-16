@@ -12,7 +12,7 @@ rồi dựng `GridBoard` và `HoldingBar` ([file 01](01_logic_core.md)). File h�
 
 ```mermaid
 sequenceDiagram
-    participant G as GameController (hoặc BootScreen)
+    participant G as GameController
     participant L as LevelLoader
     participant W as UnityWebRequest
     participant D as LevelData

@@ -76,6 +76,34 @@ Solver **không thay** `Validate()`: nó báo lỗi dữ liệu bằng `Assertio
 | `--suggest` không tìm được cách xếp nào | Báo `no solvable arrangement found in 400 tries` và thoát |
 | Thêm màu ở C# mà quên ở Python | **Không tự chặn**: phải sửa cả `CarColors.cs`, `CarPalette.cs` và `COLORS` trong solver |
 
+### Màn sai thì Play và build phản ứng thế nào
+
+| Tình huống | Bấm Play | Build |
+|---|---|---|
+| Một màn sai dữ liệu, sai JSON, thiếu `id`, sai tên file | Màn đó bị bỏ, Console có dòng vàng, các màn khác vẫn chơi | **Dừng** |
+| Trùng `id` | **Huỷ Play** | **Dừng** |
+| Không còn màn hợp lệ nào | **Huỷ Play** | **Dừng** |
+
+### Đổi ghép 3 thành ghép 4 thì phải đụng những đâu
+
+Trong luật chỉ là **một hằng số**, nhưng số 3 còn nằm ở dữ liệu, solver, test và chữ trên màn hình:
+
+| Chỗ | Sửa gì | Quên thì sao |
+|---|---|---|
+| `HoldingBar.MatchCount` | 3 → 4. `Add`, kiểm `barSize` và `Validate()` đều dùng hằng này nên tự theo | |
+| 5 file màn | Số xe mỗi màu phải chia hết cho 4, nên tổng số xe cũng vậy: 15, 21, 27, 39 phải đổi. Màn 1 có 12 xe nhưng 6/6 cũng sai, phải thành 4/8 hoặc tương tự | Hiện không màu nào chia hết cho 4, nên **cả 5 màn bị loại** và Play bị huỷ (dòng cuối bảng trên) |
+| `level_solver.py` | `% 3` ở ba chỗ: `Level.__init__`, `solve`, `loss`; thêm `self.bar >= 3` và `range(3, 8)` trong `min_bar` | Solver báo số của luật cũ |
+| `HoldingBarView.PopWhenReady` | `center` cộng 3 xe rồi chia `3f` → tính trung bình mọi xe trong `trio` | Không lỗi, cả 4 xe vẫn nổ, nhưng chụm lệch tâm |
+| `GameSounds.Park` | Chỉ có tiếng cho xe 1 và xe 2; thêm tiếng cho xe 3 | Xe 3 kêu giống xe 2 |
+| `GameSessionTests` | `SolverRules` (`% 3`), lời giải `SolverSolutions`, các test dùng thanh 3 chỗ (`HoldingBar` sẽ từ chối), `Matched.Count == 3` | Test đỏ |
+| `LevelDataTests` | Các màn nhỏ có 3 xe và câu "not a multiple of 3" | Test đỏ |
+| Chữ | Hint màn 1 "Collect 3 of one color!"; dòng "Match 3 cars of one color..." trên màn hình bắt đầu trong `Game.unity`; README | Hướng dẫn sai |
+
+Độ khó cũng đổi: mỗi màu giờ giữ tới 3 xe trên thanh mà chưa nổ, nên thanh 7 chỗ chật hơn nhiều. Phải chạy lại solver và chỉnh màn, có thể tăng `barSize`.
+
+**Thứ tự làm tại chỗ:** đổi hằng số → đổi `% 3` trong solver → sửa riêng màn 1 và chạy solver → bấm Play. Các màn chưa sửa bị bỏ qua kèm cảnh báo, nên có một màn đúng là demo được.
+**Nếu được hỏi cách làm tốt hơn:** đặt `matchCount` trong JSON như `barSize`, solver đọc từ đó, và tính `center` theo số xe thật.
+
 ## 6. Câu hỏi phỏng vấn có thể gặp
 
 1. **Làm sao bạn biết 5 màn đều thắng được?**

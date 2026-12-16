@@ -121,7 +121,7 @@ Vì sao màn 1 không thể thua: chỉ có hai màu, mỗi màu giữ tối đa
 | Thanh chờ ngắn hơn | `barSize` trong JSON, rồi chạy lại solver (cột `min bar` cho biết nhỏ nhất solver tìm được) |
 | Test cả màn 6 | Thêm `"level_06.json"` vào `TestLevels.Files` **và** lời giải vào `SolverSolutions`. Thiếu lời giải thì `Solution(file)` ném `KeyNotFoundException`. Màn 6 có `id >= 3` nên còn phải thua hơn 100/200 ván chơi bừa |
 | `rows` có dấu cách hoặc chữ thường | Game và solver đọc được, nhưng `SolverRules` đọc thẳng `level.rows`: có dấu cách thì lệch ô, lẫn hoa với thường thì coi là hai màu, nên test báo đỏ oan. Viết hoa, liền nhau cho màn thật |
-| Ghép 4 thay vì 3 | `HoldingBar.MatchCount`; solver (`% 3`) và `SolverRules` (`% 3`) ghi thẳng số 3 nên phải sửa theo; mọi màn phải đổi số xe mỗi màu |
+| Ghép 4 thay vì 3 | Một hằng số trong Core, nhưng kéo theo solver, test và cả 5 màn. Danh sách đầy đủ ở mục 5 của [file 07](07_solver_va_thiet_ke_man.md) |
 
 ## 6. Câu hỏi phỏng vấn có thể gặp
 

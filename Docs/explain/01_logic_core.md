@@ -4,7 +4,7 @@ File (đều trong `Assets/Scripts/Core/`): `Cell.cs`, `Car.cs`, `CarColors.cs`,
 Luật hiện tại vào repo ở commit `33ec072`. Đặc tả: `Docs/LUAT_V3.md`.
 
 Đọc tiếp: [02 nạp màn](02_level_loader.md), [03 sinh index](03_level_index_generator.md), [04 ván chơi và test](04_game_session.md),
-[05 Boot và WebGL](05_boot_webgl.md), [06 hiển thị](06_choi_duoc_5_man.md), [07 solver và thiết kế màn](07_solver_va_thiet_ke_man.md), [08 âm thanh](08_am_thanh.md).
+[05 build WebGL](05_build_webgl.md), [06 hiển thị](06_choi_duoc_5_man.md), [07 solver và thiết kế màn](07_solver_va_thiet_ke_man.md), [08 âm thanh](08_am_thanh.md).
 
 ## 1. Mục đích
 

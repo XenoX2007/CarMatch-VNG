@@ -67,7 +67,7 @@ Ghép tiếp trong 2,5 giây thì tiếng ghép cao dần: `pitch` = 2^(combo/12
 Xe hoàn thành bộ ba hoặc kết thúc ván thì không có tiếng đỗ, vì sắp có tiếng ghép hoặc tiếng kết thúc.
 
 ### Bật/tắt tiếng: `PlayerPrefs`
-`ToggleMute` đặt `mute` cho cả 6 nguồn và lưu `muted` = 1 hoặc 0. Lần mở sau `Awake` đọc lại. Trên web, `PlayerPrefs` nằm trong bộ nhớ trình duyệt; template `Fill` bật `autoSyncPersistentDataPath` để nó được ghi xuống ([file 05](05_boot_webgl.md)).
+`ToggleMute` đặt `mute` cho cả 6 nguồn và lưu `muted` = 1 hoặc 0. Lần mở sau `Awake` đọc lại. Trên web, `PlayerPrefs` nằm trong bộ nhớ trình duyệt; template `Fill` bật `autoSyncPersistentDataPath` để nó được ghi xuống ([file 05](05_build_webgl.md)).
 
 ### Vì sao cần lần chạm đầu tiên trên trình duyệt
 Trình duyệt không cho trang web tự phát tiếng khi người dùng chưa tương tác. Bộ phát âm thanh (`AudioContext`) ở trạng thái `suspended`; Unity nghe sự kiện nhấn chuột/chạm rồi gọi `resume()`.
