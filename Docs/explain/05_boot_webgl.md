@@ -4,13 +4,17 @@ File:
 - `Assets/Scripts/Game/BootScreen.cs`
 - `Assets/Scenes/Boot.unity` (scene kiểm tra nạp dữ liệu; từ `7df3e0a` không còn nằm trong bản build)
 - `ProjectSettings/EditorBuildSettings.asset` (danh sách scene build: `Game.unity` bật, `Boot.unity` tắt)
-- `Assets/Settings/Build Profiles/Web.asset` (profile build Web: `webGLCompressionFormat: 2`)
+- `Assets/Settings/Build Profiles/Web.asset` (profile build Web: Gzip, decompression fallback, template `Fill`)
+- `Assets/WebGLTemplates/Fill/index.html` (trang web chứa game)
 
 Commit: `8aee0d2` (BootScreen, scene Boot, cài đặt build), `b3ad9f8` (các file settings Unity tự ghi lại sau khi build, không sửa tay),
 `a11a684` (đổi mọi chữ trong game sang tiếng Anh: UI, tên màn, thông báo lỗi),
-`7df3e0a` (scene build đổi từ Boot sang Game).
+`7df3e0a` (scene build đổi từ Boot sang Game), `eec2b2c` (template `Fill`, Gzip + fallback).
 
-> **Bản WebGL của luật lưới + garage** đã build xong lúc 11:13 ngày 16/12. Đã chơi thử qua server cục bộ bằng Edge headless: script bấm chuột (cửa sổ 1280x800, khung game 960x600)
+> **Trạng thái bản build:** bản có đủ âm thanh, tween, màn hình bắt đầu, template `Fill` và nén Gzip build xong lúc 12:08 ngày 16/12 (15,1 MB, 0 lỗi, 0 cảnh báo).
+> Đã chơi thử bằng Edge headless qua server cục bộ: bấm chuột (khung game 1256x708) và chạm cảm ứng (390x844), thắng đủ 5 màn, các tiếng được phát, Console sạch, nhớ tắt tiếng sau khi tải lại trang. Chưa thử trên điện thoại thật và trên itch.io.
+>
+> Kết quả dưới đây là của bản **trước** đợt đó, build lúc 11:13 ngày 16/12. Đã chơi thử qua server cục bộ bằng Edge headless: script bấm chuột (cửa sổ 1280x800, khung game 960x600)
 > và chạm cảm ứng (390x844) theo lời giải của solver, thắng đủ 5 màn, bấm "Next Level" giữa các màn, Console không có lỗi. Chưa thử trên điện thoại thật và trên itch.io.
 >
 > **Hiện nay:** bản build mở thẳng scene `Game` ([file 06](06_choi_duoc_5_man.md)). `Boot` được giữ lại để kiểm tra riêng việc nạp dữ liệu: mở `Boot.unity` trong Editor rồi bấm Play.
@@ -25,7 +29,7 @@ Làm việc này sớm giúp phát hiện lỗi chỉ có trên web (đường d
 
 ## 2. Luồng chạy
 
-Từ lúc mở trang tới lúc thấy chữ trên màn hình (bản build có Boot là scene đầu). Với bản hiện nay, các bước tải giống hệt, chỉ khác là scene `Game` được nạp và `GameController.Start()` gọi `LoadAllAsync`:
+Từ lúc mở trang tới lúc thấy chữ trên màn hình (bản build có Boot là scene đầu). Với bản hiện nay, thứ tự tải giống hệt, chỉ khác tên file (`CarParking.loader.js`, `CarParking.data.unityweb`...), loader tự giải nén trước khi chạy, scene `Game` được nạp và `GameController.Start()` gọi `LoadAllAsync`:
 
 ```mermaid
 sequenceDiagram
@@ -95,17 +99,26 @@ Lựa chọn bị loại: TextMeshPro. Đẹp hơn nhưng phải import gói TMP
   file này do `LevelIndexGenerator` sinh ngay trước khi build ([file 03](03_level_index_generator.md)). Trong bản build đã kiểm có đủ
   `Build/WebGL/StreamingAssets/Levels/index.json` và `level_01.json` … `level_05.json`.
 
-### Cài đặt build: nén "Disabled" trong profile Web
-- Unity 6 có **Build Profiles**. Profile `Web` có bản Player Settings riêng, **ghi đè** Project Settings. Vì vậy phải chỉnh nén trong profile:
-  `Web.asset` có `webGLCompressionFormat: 2` (Disabled), còn `ProjectSettings.asset` vẫn là `0` (Brotli) nhưng không được dùng khi build bằng profile Web.
-  Giá trị: 0 = Brotli, 1 = Gzip, 2 = Disabled.
-- **Vì sao Disabled cho itch.io**: file nén Brotli/Gzip chỉ chạy nếu máy chủ gửi kèm header `Content-Encoding` đúng. Nếu không, có hai cách:
-  bật **Decompression Fallback** (Unity tự giải nén bằng JavaScript: loader nặng hơn, và khởi động chậm hơn vì giải nén chạy trên JS),
-  hoặc tắt nén. Chọn tắt nén vì chắc chắn chạy ở mọi máy chủ, không phụ thuộc cấu hình server.
-- **Đánh đổi**: file tải về lớn hơn. Bản build hiện tại: `WebGL.wasm` khoảng 41 MB, `WebGL.data` khoảng 9 MB,
-  `framework.js` khoảng 0,4 MB. Lần sau mở lại thì nhanh hơn vì `webGLDataCaching: 1` (trình duyệt lưu dữ liệu vào bộ nhớ đệm).
+### Cài đặt build: Gzip + decompression fallback
+- Unity 6 có **Build Profiles**. Profile `Web` có bản Player Settings riêng, **ghi đè** Project Settings. Vì vậy phải chỉnh trong profile (`Web.asset`), không phải `ProjectSettings.asset`:
+  `webGLCompressionFormat: 1` (0 = Brotli, 1 = Gzip, 2 = Disabled), `webGLDecompressionFallback: 1`, `webGLTemplate: PROJECT:Fill`, `productName: Car Parking`.
+- **Vì sao nén:** người chơi tải ít hơn nhiều. Phần `Build` giảm từ **50,9 MB còn 15,1 MB**: `.wasm` 41,5 → 11,7 MB, `.data` 9,0 → 3,3 MB.
+- **Vì sao cần fallback:** trình duyệt chỉ tự giải nén khi máy chủ gửi header `Content-Encoding: gzip`. Mình không chỉnh được cấu hình máy chủ của itch.io, và `python -m http.server` cũng không gửi header này.
+  Không có header thì trình duyệt đưa nguyên dữ liệu nén cho Unity và game không chạy. Bật fallback thì Unity đặt đuôi `.unityweb` và kèm sẵn bộ giải nén JavaScript trong loader, nên máy chủ nào cũng chạy được.
+- **Đánh đổi:** loader to hơn (khoảng 28 KB → 49 KB), và việc giải nén chạy bằng JavaScript trên máy người chơi nên tốn thêm thời gian khởi động. Đổi lại bớt tải khoảng 36 MB. Chưa đo thời gian khởi động của hai cách.
+- **Trước đây dùng Disabled** (tới `eec2b2c`): chắc chạy ở mọi máy chủ nhưng tải nặng. Fallback giữ được ưu điểm đó mà nhẹ hơn.
+- Lần sau mở lại thì nhanh hơn vì `webGLDataCaching: 1` (trình duyệt lưu dữ liệu vào bộ nhớ đệm).
 - Bản build không phải bản Development (`m_Development: 0`), có `stripEngineCode: 1`.
 - Thư mục `Build/` nằm trong `.gitignore` (`/[Bb]uild/`), không lên git. Bản build chỉ có trên máy đã build.
+
+### Template `Fill`
+Template mặc định của Unity đặt game trong một khung cỡ cố định. `Fill` là một trang HTML ngắn tự viết, cho canvas lấp đầy cửa sổ, hợp với khung của itch.io lẫn điện thoại:
+- `width: 100%; height: 100%; overflow: hidden`: không có thanh cuộn. `FitCamera` ([file 06](06_choi_duoc_5_man.md)) lo việc bãi xe vừa khung.
+- `touch-action: none` và `user-scalable=no`: chạm nhanh không bị hiểu thành cuộn hay phóng to trang.
+- `devicePixelRatio` tối đa 2: màn hình điện thoại 3x phải vẽ nhiều pixel hơn hẳn mà mắt khó thấy khác.
+- `autoSyncPersistentDataPath: true`: `PlayerPrefs` (bật/tắt tiếng) được lưu ngay vào bộ nhớ trình duyệt.
+- Có thanh tiến trình, và tải hỏng thì hiện "Could not load the game: ..." thay vì đứng im.
+- Các chỗ `{{{ ... }}}` được Unity điền khi build, nên đổi tên game không phải sửa HTML.
 
 ### Commit `b3ad9f8`: settings Unity tự ghi lại
 Khi build, Unity (URP) tự cập nhật và ghi lại một số file: `UniversalRP.asset` (ví dụ đổi tên trường `m_LightFalloffMode`, dữ liệu lọc trước shader variant),
@@ -114,7 +127,7 @@ Không ai sửa tay, reviewer đã xem và không có thay đổi hành vi. Tác
 
 ## 4. Ví dụ chạy tay (bản WebGL, server cục bộ)
 
-Đây là bản build có Boot là scene đầu. Với bản hiện nay, từ bước 3 trở đi scene là `Game`: nạp dữ liệu y như vậy, nhưng kết quả là màn 1 hiện ra chơi được (file 06), không phải danh sách chữ.
+Đây là bản build cũ, có Boot là scene đầu, template Default và không nén. Với bản hiện nay, từ bước 3 trở đi scene là `Game`: nạp dữ liệu y như vậy, nhưng kết quả là màn 1 hiện ra chơi được (file 06), không phải danh sách chữ.
 
 1. Trình duyệt mở `http://127.0.0.1:8765/index.html`. Trang này (template Default) tải `Build/WebGL.loader.js`.
 2. `loader.js` tải `WebGL.framework.js`, `WebGL.data` (khoảng 9 MB: scene, asset) và `WebGL.wasm` (khoảng 41 MB: mã game đã biên dịch). Thanh tiến trình chạy.
@@ -140,7 +153,7 @@ Không có lỗi nên không có phần chữ đỏ. (Tên màn ở đây là c�
 
 **Cách đã kiểm thử bản build:**
 - Không mở `index.html` bằng cách nhấp đúp: địa chỉ `file://` bị trình duyệt chặn tải file (fetch) và WebAssembly.
-- Chạy server cục bộ: `python -m http.server 8765 --bind 127.0.0.1 --directory Build/WebGL`. Đã kiểm `.wasm` được trả về với kiểu `application/wasm`.
+- (Các bước này làm với bản không nén.) Chạy server cục bộ: `python -m http.server 8765 --bind 127.0.0.1 --directory Build/WebGL`. Đã kiểm `.wasm` được trả về với kiểu `application/wasm`.
 - Mở bằng Edge chế độ headless (không có cửa sổ), điều khiển qua DevTools Protocol bằng một script Node, **chờ 45 giây thật** rồi chụp màn hình.
   Lần đầu dùng `--virtual-time-budget` thì chỉ chụp được màn loading: thời gian ảo trôi nhanh nhưng không chờ trình duyệt biên dịch WebAssembly xong.
 - Kết quả: màn hình hiện dòng báo nạp đủ 5 màn cùng 5 tên màn, Console không có exception.
@@ -148,7 +161,7 @@ Không có lỗi nên không có phần chữ đỏ. (Tên màn ở đây là c�
   cũng bằng server cục bộ + Edge headless: hiện "Loaded 5 levels" cùng 5 tên màn tiếng Anh, đủ nét chữ, không có exception. Cả hai lần đều trước luật lưới + garage.)
 
 **Mẹo cho buổi phỏng vấn: build lại và chạy thử**
-1. Mở `File > Build Profiles`, chọn `Web` (đã là profile đang dùng), bấm **Build**, chọn thư mục `Build/WebGL` (ghi đè).
+1. Mở `File > Build Profiles`, chọn `Web` (đã là profile đang dùng), bấm **Build**, chọn thư mục build, ví dụ `Build/WebGL`. Build vào thư mục khác thì đổi đường dẫn ở các bước dưới cho khớp.
    `LevelIndexGenerator` tự chạy trước khi build; nếu có màn hỏng hoặc file sai tên thì build dừng và Console nói rõ lý do.
    Lần build sau thường nhanh hơn lần đầu, nhưng vẫn nên build sẵn một bản trước buổi phỏng vấn.
 2. Mở terminal ở thư mục project:
@@ -166,7 +179,8 @@ Không có lỗi nên không có phần chữ đỏ. (Tên màn ở đây là c�
 | Rời scene khi đang nạp → ghi vào Text đã huỷ hoặc request chạy tiếp | `destroyCancellationToken` huỷ request; `statusText != null` chặn Text đã huỷ |
 | Huỷ bình thường bị báo là lỗi | Có `catch (OperationCanceledException)` riêng, không để `catch (Exception)` bắt chung |
 | Lỗi trong `async void` bị nuốt mất, màn hình đứng ở "Loading levels..." | Mọi lỗi được bắt, hiện chữ đỏ và `Debug.LogException` |
-| Bản build nén Brotli nhưng server không gửi `Content-Encoding` → trang không chạy | Profile Web đặt nén Disabled |
+| Bản build nén nhưng server không gửi `Content-Encoding` → trang không chạy | Bật `webGLDecompressionFallback`, loader tự giải nén |
+| Game nằm trong khung nhỏ, hoặc chạm nhanh làm trang cuộn/phóng to | Template `Fill` |
 | Chỉnh nén trong Project Settings mà bản build không đổi | Biết rằng profile Web ghi đè, nên chỉnh trong `Web.asset` |
 | Mở `index.html` bằng `file://` thấy trang trắng hoặc lỗi | Luôn chạy qua server HTTP cục bộ |
 | Chụp màn hình kiểm thử quá sớm, chỉ thấy màn loading | Chờ thời gian thật (45 giây), không dùng thời gian ảo |
@@ -191,9 +205,10 @@ build không nặng thêm. Việc đổi nằm trong commit `a11a684`; comment t
    Cách đã xử lý (`a11a684`): đổi mọi chữ trong game sang tiếng Anh (font mặc định đủ chữ), thay vì thêm một font OFL có đủ tiếng Việt như Be Vietnam Pro.
    Nếu bị hỏi "nếu bắt buộc phải có tiếng Việt thì sao?": thêm font OFL đó vào project và gán cho Text, rồi build lại và kiểm trên WebGL.
 
-2. **Vì sao chọn không nén khi build cho itch.io? Đánh đổi là gì?**
-   Gợi ý: nén Brotli/Gzip cần server gửi header `Content-Encoding`; nếu không thì phải bật Decompression Fallback (loader nặng hơn, giải nén bằng JavaScript nên khởi động chậm hơn).
-   Không nén thì chạy chắc chắn ở mọi server, đổi lại `.wasm` khoảng 41 MB thay vì nhỏ hơn nhiều khi nén; lần sau có bộ nhớ đệm nên nhanh hơn.
+2. **Bản build nén thế nào, vì sao cần decompression fallback?**
+   Gợi ý: Gzip, từ 50,9 MB còn 15,1 MB. Trình duyệt chỉ tự giải nén khi server gửi `Content-Encoding: gzip`; mình không kiểm soát server của itch.io nên để loader tự giải nén.
+   Đánh đổi: loader to hơn chút và tốn thời gian giải nén trên máy người chơi. Trước đó mình để Disabled cho chắc, sau mới đổi.
+   Nếu bị hỏi "sao không Brotli?": Brotli thường nén nhỏ hơn nhưng nén lâu hơn; Gzip là đủ cho bài này. Chưa so hai cách trên chính game này.
    Thêm ý: chỉnh trong profile Web vì profile ghi đè Project Settings.
 
 3. **`async void Start` có an toàn không? Nếu người chơi rời scene khi đang tải thì sao?**
@@ -206,5 +221,5 @@ build không nặng thêm. Việc đổi nằm trong commit `a11a684`; comment t
    nó vẫn chạy tiếp và gây `MissingReferenceException`. (Thêm nữa, C# 9 mà project dùng không cho dùng `?.` ở vế trái của phép gán.)
 
 5. **Làm sao bạn kiểm thử bản WebGL mà không cần ngồi nhìn trình duyệt?**
-   Gợi ý: chạy `python -m http.server` (không dùng `file://`), kiểm `.wasm` trả về `application/wasm`, rồi dùng Edge headless điều khiển qua DevTools Protocol
+   Gợi ý: chạy `python -m http.server` (không dùng `file://`), rồi dùng Edge headless điều khiển qua DevTools Protocol
    bằng script Node, chờ 45 giây thật rồi chụp màn hình. Kể chuyện lần đầu dùng thời gian ảo nên chỉ chụp được màn loading: thời gian ảo không chờ biên dịch WebAssembly.

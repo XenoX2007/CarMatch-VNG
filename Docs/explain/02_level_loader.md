@@ -140,7 +140,7 @@ không phải dòng đỏ `[LevelLoader]`. Sửa lại file xong nhớ bấm Pla
 
 1. **Thêm màn 6 ngay bây giờ?**
    Gợi ý: tạo `Assets/StreamingAssets/Levels/level_06.json` (mẫu ở mục 3 đã chạy qua solver và `Validate()`, 21 xe); chạy `python Tools/level_solver.py Assets/StreamingAssets/Levels/level_06.json`;
-   bấm Play; nhìn Console có dòng vàng không; bấm nút Levels. Không sửa code. Muốn test tự động kiểm cả màn 6 thì thêm vào test, xem [file 04](04_game_session.md).
+   bấm Play; nhìn Console có dòng vàng không; bấm nút Menu, màn 6 phải có trong danh sách. Không sửa code. Muốn test tự động kiểm cả màn 6 thì thêm vào test, xem [file 04](04_game_session.md).
 
 2. **Làm sao bạn chắc màn không bao giờ kẹt?**
    Gợi ý: nêu tính chất "xe đã ra được thì mãi ra được" rồi lập luận ở mục 3. Nên chỉ cần thử **một** thứ tự lấy xe là kết luận được cho mọi thứ tự.
