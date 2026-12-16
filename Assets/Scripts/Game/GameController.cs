@@ -28,13 +28,13 @@ namespace CarMatch.Game
         private int _levelIndex;
         private GameSession _session;
         private BoardView _board;
-        private int _mostSlotsUsed;
         private Coroutine _resultRoutine;
 
         private async void Start()
         {
             _shapes = new ShapeSprites(spriteMaterial);
             _sounds = gameObject.AddComponent<GameSounds>();
+            hud.Build(_shapes);
             hud.ButtonClicked += _sounds.Button;
             hud.SoundClicked += OnSoundClicked;
             hud.ShowSound(!_sounds.IsMuted);
@@ -97,11 +97,10 @@ namespace CarMatch.Game
             if (_board != null) Destroy(_board.gameObject);
 
             _levelIndex = index;
-            _mostSlotsUsed = 0;
             _session = new GameSession(_levels[index]);
             _board = BoardView.Create(_session, _shapes, _sounds);
             if (index == 0) _board.ShowTapHint();
-            hud.ShowLevel(index, _levels[index]);
+            hud.ShowLevel(index, _levels[index].hint);
             FitCamera();
         }
 
@@ -109,7 +108,6 @@ namespace CarMatch.Game
         {
             var result = _session.Tap(cell);
             _board.Play(result, _session.Bar);
-            _mostSlotsUsed = Mathf.Max(_mostSlotsUsed, _session.Bar.Count);
             if (result.EndedGame) _resultRoutine = StartCoroutine(ShowResultWhenSettled());
         }
 
@@ -130,20 +128,12 @@ namespace CarMatch.Game
 
             if (won)
             {
-                bool isLast = _levelIndex == _levels.Count - 1;
-                hud.ShowResult(
-                    isLast ? "All Levels Cleared!" : "Level Cleared!",
-                    $"Most slots used: {_mostSlotsUsed}/{_session.Bar.Capacity}",
-                    isLast ? "Play From Start" : "Next Level");
+                hud.ShowWin(isLastLevel: _levelIndex == _levels.Count - 1);
             }
             else
             {
                 _sounds.Lose();
-                string reason = _session.LoseReason == LoseReason.BarFull ? "The holding bar is full." : "No car can move.";
-                hud.ShowResult(
-                    "Game Over",
-                    $"{reason} Cars left: {_session.Board.CarCount}",
-                    "Try Again");
+                hud.ShowLose(_session.LoseReason == LoseReason.BarFull ? "The bar is full!" : "No car can move!", _session.Board.CarCount);
             }
         }
 
@@ -159,17 +149,17 @@ namespace CarMatch.Game
             StartLevel(won ? (_levelIndex + 1) % _levels.Count : _levelIndex);
         }
 
-        /// <summary>Chỉnh camera để bãi và thanh chờ vừa phần màn hình dưới thanh tiêu đề, màn hình ngang hay dọc đều được.</summary>
+        /// <summary>Chỉnh camera để bãi và thanh chờ vừa phần màn hình mà HUD không che, màn hình ngang hay dọc đều được.</summary>
         private void FitCamera()
         {
             var content = _board.ContentRect;
-            float headerFraction = hud.HeaderFraction;
-            float viewHeight = Mathf.Max(content.height / (1f - headerFraction), content.width / gameCamera.aspect);
+            var area = hud.Arrange(content.width / content.height);
+            float viewHeight = Mathf.Max(content.height / area.height, content.width / (area.width * gameCamera.aspect));
             gameCamera.orthographicSize = viewHeight / 2f;
 
-            // Nội dung nằm giữa phần còn lại bên dưới tiêu đề, nên camera lệch lên nửa chiều cao tiêu đề.
-            float y = content.center.y + viewHeight * headerFraction / 2f;
-            gameCamera.transform.position = new Vector3(content.center.x, y, -10f);
+            // Nội dung phải nằm giữa vùng HUD chừa ra, nên camera lệch đi đúng bằng độ lệch của vùng đó so với giữa màn hình.
+            var offset = (area.center - Vector2.one / 2f) * new Vector2(viewHeight * gameCamera.aspect, viewHeight);
+            gameCamera.transform.position = new Vector3(content.center.x - offset.x, content.center.y - offset.y, -10f);
         }
     }
 }

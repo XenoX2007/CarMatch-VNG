@@ -54,6 +54,8 @@ namespace CarMatch.Game
         public static readonly BubbleColors Danger = new BubbleColors(Hex(0xFF5D73), Hex(0xD63A55), Hex(0xA1243C));
         public static readonly BubbleColors Info = new BubbleColors(Hex(0x3FA9FF), Hex(0x1F7FD6), Hex(0x145A9E));
         public static readonly BubbleColors Secondary = new BubbleColors(Hex(0xFFFFFF), Hex(0xB9D3EA));
+        /// <summary>Nút phụ nằm trên bảng trắng: thân hơi xanh, vì thân trắng thì chìm mất vào bảng.</summary>
+        public static readonly BubbleColors SecondaryOnPanel = new BubbleColors(Hex(0xEAF6FF), Hex(0xB9D3EA));
         public static readonly BubbleColors SecondaryOnSky = new BubbleColors(Hex(0xFFFFFF), Hex(0x6FB8E6));
         public static readonly BubbleColors Disabled = new BubbleColors(Hex(0xD5DCE8), Hex(0xB3BDCC));
         public static readonly Color DisabledText = Hex(0x7D879B);

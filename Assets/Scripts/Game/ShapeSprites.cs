@@ -16,7 +16,7 @@ namespace CarMatch.Game
     /// </summary>
     public sealed class ShapeSprites : IDisposable
     {
-        private const int RoundSize = 128;
+        private const int RoundSize = 256; // đủ nét cho cả nút lớn trên màn hình điện thoại
         private const int IconSize = 64;
         private const int RoundBorder = RoundSize / 2 - 1; // chừa 2 pixel giữa để kéo dài
 
@@ -82,10 +82,17 @@ namespace CarMatch.Game
         {
             var lip = AddRound(parent, name + " Lip", localPosition + Vector2.down * LipDrop, width, height, radius, colors.Lip, order);
             var body = AddRound(parent, name, localPosition, width, height, radius, colors.Body, order + 1);
-            var size = new Vector2(width * 0.44f, height * 0.2f);
-            var corner = new Vector2(-width * 0.2f, height * 0.32f);
-            var gloss = AddRound(parent, name + " Gloss", localPosition + corner, size.x, size.y, size.y, BubbleTheme.Gloss, order + 2);
+            var shine = GlossRect(width, height, radius);
+            var gloss = AddRound(parent, name + " Gloss", localPosition + shine.center, shine.width, shine.height, shine.height, BubbleTheme.Gloss, order + 2);
             return (lip, body, gloss);
+        }
+
+        /// <summary>Chỗ đặt vệt bóng, tính từ tâm khối. Góc càng tròn thì bóng càng ngắn và lùi vào trong, để không lòi ra ngoài mép.</summary>
+        public static Rect GlossRect(float width, float height, float radius)
+        {
+            float length = width * 0.44f - radius * 0.2f;
+            float thickness = height * 0.16f;
+            return new Rect(radius * 0.5f - width / 2f, height * 0.3f - thickness / 2f, length, thickness);
         }
 
         public SpriteRenderer AddSymbol(Transform parent, CarSymbol symbol, float size, Color color, int order)
