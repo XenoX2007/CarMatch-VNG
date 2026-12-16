@@ -21,7 +21,7 @@ namespace CarMatch.Game
         private const float FlyTime = 0.2f;
         private const float GarageExitTime = 0.2f;
         private const float ShakeTime = 0.18f;
-        private const float ShakeDistance = 0.06f;
+        private const float ShakeDistance = 0.12f;
         private const float WakeTime = 0.15f;
         private const float SquashTime = 0.16f;
         private const float LiftTime = 0.08f;
@@ -29,11 +29,12 @@ namespace CarMatch.Game
         private const float GatherTime = 0.14f;
         private const float PopTime = 0.08f;
         private const float SlideSharpness = 16f;
-        private const float BlockedBrightness = 0.62f;
+        private const float BlockedFade = 0.5f;
 
         private const int RestingOrder = 10;
         private const int MovingOrder = 20;
 
+        private static readonly Color BlockedTint = new Color32(88, 96, 118, 255);
         private static readonly Quaternion FacingRoad = Quaternion.Euler(0f, 0f, 180f);
 
         private readonly List<(SpriteRenderer part, Color color)> _parts = new List<(SpriteRenderer, Color)>();
@@ -77,9 +78,9 @@ namespace CarMatch.Game
         {
             if (canExit == _canExit) return;
             _canExit = canExit;
-            float brightness = canExit ? 1f : BlockedBrightness;
+            // Pha với xám thay vì nhân tối đi: nhân tối thì vàng thành ô-liu, cam thành nâu, khó nhận ra màu.
             foreach (var (part, color) in _parts)
-                part.color = new Color(color.r * brightness, color.g * brightness, color.b * brightness, color.a);
+                part.color = canExit ? color : Color.Lerp(color, BlockedTint, BlockedFade);
             foreach (var light in _headlights) light.enabled = canExit;
             if (canExit && animate) React(Tween.Run(WakeTime, Ease.Bump, k => _visual.localScale = Vector3.one * (1f + 0.08f * k)));
         }

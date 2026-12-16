@@ -2,7 +2,7 @@
   "id": 4,
   "name": "Hidden Cars",
   "barSize": 7,
-  "hint": "A garage sends out its next car when the space in front is free.",
+  "hint": "Clear a garage's door to get its next car.",
   "rows": [
     "PGB#BYO",
     "P1B#B#P",

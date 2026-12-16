@@ -29,6 +29,7 @@ namespace CarMatch.Game
         private ShapeSprites _shapes;
         private GameSounds _sounds;
         private HoldingBarView _bar;
+        private TapHint _tapHint;
 
         /// <summary>Vùng phải nhìn thấy: bãi, đường, thanh chờ và lề.</summary>
         public Rect ContentRect { get; private set; }
@@ -104,6 +105,22 @@ namespace CarMatch.Game
         public Cell WorldToCell(Vector3 world) =>
             new Cell(Mathf.FloorToInt(world.x + _board.Width / 2f), Mathf.FloorToInt(world.y + _board.Height / 2f));
 
+        /// <summary>Xe ở ô này vừa chui ra và chưa tới chỗ: chạm đúp lỡ tay không được lấy nó khi chưa kịp thấy màu.</summary>
+        public bool IsCarLeavingGarage(Cell cell)
+        {
+            var car = _board.GetCarAt(cell);
+            return car != null && _cars[car.Id].IsAnimating; // xe còn trên bãi thì chỉ có một chuyển động này
+        }
+
+        /// <summary>Chỉ vào một xe ra được, cho tới khi người chơi lấy xe đầu tiên.</summary>
+        public void ShowTapHint()
+        {
+            var cell = _board.GetMovableCars()[0].Cell;
+            _tapHint = new GameObject("TapHint").AddComponent<TapHint>();
+            _tapHint.transform.SetParent(transform, false);
+            _tapHint.Init(_shapes, CellToWorld(new Cell(cell.X, -1)));
+        }
+
         private Vector3 CellToWorld(Cell c) => new Vector3(c.X - (_board.Width - 1) / 2f, c.Y - (_board.Height - 1) / 2f);
 
         /// <summary>Diễn lại một lần chạm.</summary>
@@ -117,6 +134,7 @@ namespace CarMatch.Game
             }
             if (result.Outcome != TapOutcome.Exited) return;
             _sounds.Drive();
+            if (_tapHint != null) Destroy(_tapHint.gameObject);
 
             // Bắt đầu từ chính ô của xe: nếu xe còn đang chui khỏi garage thì phải ra hết cửa rồi mới rẽ.
             // Lối của logic dừng ở hàng sát đường; thêm ô dưới nó là mặt đường.

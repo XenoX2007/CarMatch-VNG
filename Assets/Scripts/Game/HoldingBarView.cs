@@ -58,14 +58,16 @@ namespace CarMatch.Game
             if (danger) StartCoroutine(Tween.Run(WarningPulseTime, Ease.Bump, k => transform.localScale = Vector3.one * (1f + 0.05f * k)));
         }
 
-        /// <summary>Vị trí trên thanh của logic -> vị trí trong danh sách hình (không đếm các xe đang chờ nổ).</summary>
+        /// <summary>Vị trí trên thanh của logic -> vị trí trong danh sách hình (không đếm các xe đang chờ nổ).
+        /// Xe mới đứng sau bộ ba đang chờ nổ, để bộ ba không bị đẩy đi ngay trước khi nổ.</summary>
         private int ToVisualIndex(int logicIndex)
         {
             int alive = 0;
             for (int i = 0; i < _cars.Count; i++)
             {
+                if (_matched.Contains(_cars[i])) continue;
                 if (alive == logicIndex) return i;
-                if (!_matched.Contains(_cars[i])) alive++;
+                alive++;
             }
             return _cars.Count;
         }

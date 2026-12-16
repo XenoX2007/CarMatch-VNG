@@ -2,6 +2,7 @@
   "id": 5,
   "name": "Packed Lot",
   "barSize": 7,
+  "hint": "Plan ahead: garages hide their colors.",
   "rows": [
     "RRO#YBP",
     "B1GOO2Y",

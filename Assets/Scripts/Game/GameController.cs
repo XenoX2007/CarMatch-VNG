@@ -84,7 +84,8 @@ namespace CarMatch.Game
         {
             if (_board == null) return; // chưa nạp xong màn
             var world = gameCamera.ScreenToWorldPoint(screenPosition);
-            Tap(_board.WorldToCell(world));
+            var cell = _board.WorldToCell(world);
+            if (!_board.IsCarLeavingGarage(cell)) Tap(cell);
         }
 
         /// <summary>Bắt đầu (hoặc chơi lại) một màn: ván mới, hình mới.</summary>
@@ -99,6 +100,7 @@ namespace CarMatch.Game
             _mostSlotsUsed = 0;
             _session = new GameSession(_levels[index]);
             _board = BoardView.Create(_session, _shapes, _sounds);
+            if (index == 0) _board.ShowTapHint();
             hud.ShowLevel(index, _levels[index]);
             FitCamera();
         }
