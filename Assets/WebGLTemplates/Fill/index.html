@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <link rel="icon" href="data:,">
+  <style>
+    /* Game lấp đầy khung, dù là khung của itch.io, cửa sổ máy tính hay màn hình điện thoại. */
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1e2a; }
+    canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+    #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 20px; color: #fff; font: bold 28px Arial, sans-serif; text-align: center; }
+    #track { width: min(320px, 70vw); height: 12px; border-radius: 6px; background: #2c3244; overflow: hidden; }
+    #bar { width: 0; height: 100%; background: #3d82f6; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loading"><div id="label">{{{ PRODUCT_NAME }}}</div><div id="track"><div id="bar"></div></div></div>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    const loading = document.getElementById("loading");
+    createUnityInstance(document.getElementById("unity-canvas"), {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+      streamingAssetsUrl: "StreamingAssets",
+      autoSyncPersistentDataPath: true, // lưu PlayerPrefs (bật/tắt tiếng) ngay khi ghi
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      // Màn hình điện thoại 3x rất tốn GPU mà nhìn không khác 2x.
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+    }, progress => { document.getElementById("bar").style.width = 100 * progress + "%"; })
+      .then(() => loading.remove())
+      .catch(error => { document.getElementById("label").textContent = "Could not load the game: " + error; });
+  </script>
+</body>
+</html>
