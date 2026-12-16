@@ -74,8 +74,8 @@ namespace CarMatch.Game
             return image;
         }
 
-        public Image AddSymbol(Transform parent, CarSymbol symbol, float size) =>
-            AddSprite(parent, "Symbol", _shapes.GetSymbol(symbol), Vector2.zero, size, Color.white);
+        public Image AddSymbol(Transform parent, CarSymbol symbol, float size, Color color) =>
+            AddSprite(parent, "Symbol", _shapes.GetSymbol(symbol), Vector2.zero, size, color);
 
         public Image AddIcon(Transform parent, Icon icon, float size, Color color) =>
             AddSprite(parent, "Icon", _shapes.GetIcon(icon), Vector2.zero, size, color);

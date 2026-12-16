@@ -35,6 +35,7 @@ namespace CarMatch.Game
             _shapes = new ShapeSprites(spriteMaterial);
             _sounds = gameObject.AddComponent<GameSounds>();
             hud.Build(_shapes);
+            new GameObject("SkyBubbles").AddComponent<SkyBubbles>().Init(_shapes, gameCamera);
             hud.ButtonClicked += _sounds.Button;
             hud.SoundClicked += OnSoundClicked;
             hud.ShowSound(!_sounds.IsMuted);

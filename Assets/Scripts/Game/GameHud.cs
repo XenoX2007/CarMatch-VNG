@@ -173,6 +173,10 @@ namespace CarMatch.Game
             var sky = BubbleUi.AddFill(transform, "StartPanel", BubbleTheme.Sky);
             _startPanel = sky.gameObject;
 
+            // Bong bóng đứng yên; bong bóng trôi nằm ở lớp dưới, bị màn này che mất.
+            foreach (var (x, y, size) in new[] { (-430f, 420f, 190f), (400f, 520f, 120f), (470f, 160f, 230f), (-470f, 20f, 90f), (-300f, 640f, 80f), (760f, 380f, 150f), (-820f, 260f, 240f) })
+                _ui.AddRound(sky.transform, "Bubble", BubbleUi.Center, new Vector2(x, y), Vector2.one * size, size / 2f, BubbleTheme.WithAlpha(Color.white, 0.26f));
+
             // Hai quả đồi là hai hình tròn lớn, chỉ nhô phần trên lên khỏi mép dưới màn hình.
             _ui.AddRound(sky.transform, "Hill", BubbleUi.Bottom, new Vector2(-700f, -1500f), Vector2.one * 1900f, 950f, BubbleTheme.Hill);
             _ui.AddRound(sky.transform, "Hill", BubbleUi.Bottom, new Vector2(650f, -1640f), Vector2.one * 1900f, 950f, BubbleTheme.Hill);
@@ -209,9 +213,13 @@ namespace CarMatch.Game
             var (colors, symbol) = CarPalette.Get(colorName);
             var car = BubbleUi.AddNode(parent, "Car", BubbleUi.Center, position, Vector2.one * size);
             var (_, face, _) = _ui.AddBubble(car, Vector2.one * size, size * 0.34f, 12f, colors);
-            foreach (float x in new[] { -42f, 42f })
-                _ui.AddRound(face, "Headlight", BubbleUi.Center, new Vector2(x, -52f), Vector2.one * 24f, 12f, BubbleTheme.LightOn);
-            _ui.AddSymbol(face, symbol, 78f);
+            foreach (float x in new[] { -46f, 46f })
+            {
+                _ui.AddRound(face, "Halo", BubbleUi.Center, new Vector2(x, -50f), Vector2.one * 52f, 26f, BubbleTheme.WithAlpha(BubbleTheme.LightOn, 0.5f));
+                _ui.AddRound(face, "Headlight", BubbleUi.Center, new Vector2(x, -50f), Vector2.one * 24f, 12f, BubbleTheme.LightOn);
+            }
+            _ui.AddSymbol(face, symbol, 94f, colors.Lip); // viền, giống CarView
+            _ui.AddSymbol(face, symbol, 74f, Color.white);
         }
 
         // ------------------------------------------------------------- phần chung của các bảng
