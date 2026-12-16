@@ -18,3 +18,4 @@ Mình dùng hai công cụ AI: **Claude desktop** (project "Car Match") và **Cl
 | 12 | Đổi luật cho đúng game gốc | Claude desktop + Claude Code | Research luật, viết LUAT_V3, Core, 5 màn mới, solver, 53 test, so 10.002 ván | Gửi ảnh và tự quay video màn 8 game gốc; nhờ đó phát hiện luật mũi tên rồi luật làn đều sai; chọn lưới + garage |
 | 13 | Research game feel, âm thanh, UI | Claude Code (agent research) | Khảo sát game cùng loại, đề xuất cải tiến | Giới hạn phạm vi, chọn cải tiến làm kịp hạn |
 | 14 | README, build cuối, itch.io | Claude Code | Nháp README, build WebGL, nén zip | Viết lý do chọn game, tự đăng itch.io, thử trên điện thoại |
+| 15 | Giao diện Bubble | Claude desktop + Claude Code | Viết đặc tả, vẽ lại giao diện bằng code, sửa lỗi khay hiện quá 7 xe | Chơi thử, thấy khối chặn màu trắng khó nhìn nên yêu cầu đổi màu; đổi khung itch.io sang 960x600 |
