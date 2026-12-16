@@ -140,8 +140,9 @@ Hiện số xe còn lại, **không** hiện màu. Hết xe thì cửa đổi sa
 Số dùng `TextMesh` với font có sẵn `LegacyRuntime.ttf`; chỉ có chữ số nên không gặp lỗi thiếu dấu tiếng Việt ([file 05](05_build_webgl.md)).
 
 ### `HoldingBarView`: xếp chỗ và báo nguy hiểm
-- **`Layout`**: mỗi xe cách nhau 1 ô. Chạm nhanh thì danh sách hình có thể dài hơn 7 (xe chờ nổ cộng xe mới); khi đó khoảng cách co lại để xe đầu và xe cuối vẫn ở hai chỗ ngoài cùng của khay.
-  Ví dụ 9 xe: khoảng cách = 6 / 8 = 0,75 ô, các xe đè lên nhau một chút. Bộ ba nổ xong thì giãn ra lại.
+- **`Layout`**: mỗi xe cách nhau 1 ô, và khay không bao giờ có quá 7 xe. Chạm nhanh thì danh sách hình có thể dài hơn 7 (bộ ba chờ nổ cộng xe mới); xe chưa có chỗ (`HasSlot = false`) chạy ra tới đường rồi xếp hàng trong `_queue`, bộ ba nổ xong mới bay vào. Ai chạm trước vào trước, đúng thứ tự của luật, nên không thể kẹt: khay kín mà còn xe đang đợi thì trong khay chắc chắn có một bộ ba sắp nổ.
+  Ví dụ khay có 7 xe, trong đó có một bộ ba chờ nổ, và người chơi chạm thêm 2 xe khác màu: 2 xe đó đợi trên đường. Bộ ba nổ xong, khay còn 4 xe, cả hai bay vào thành 6.
+  Hàng đợi dài hơn 7 xe thì các xe trên đường đứng sát lại để không tràn khỏi mặt đường.
 - **Báo nguy hiểm**: thanh chỉ còn 1 chỗ trống hoặc đã đầy thì mọi ô đổi sang đỏ sẫm, và thanh phồng nhẹ một lần lúc **vừa vào** vùng này (`_inDanger` nhớ trạng thái cũ).
   Số xe lấy từ luật, không đếm hình, vì hình có thể còn xe chờ nổ.
 - **`TrioPopped`**: báo bộ ba vừa biến mất ở đâu, màu gì. `BoardView` nghe để phát tiếng và bắn `Burst`.
@@ -222,7 +223,7 @@ Số 3 là lúc sau nước 9, thanh có R R B. Nếu thua, bảng hiện ví d�
 | Bảng kết quả hiện khi xe còn bay | Đợi `IsBusy` |
 | Bấm nút mà xe phía dưới cũng chạy | `TapArea` nằm dưới các nút trong cùng EventSystem |
 | Pháo giấy bị bảng kết quả che | Đợi `CelebrateTime` rồi mới hiện bảng |
-| Chạm nhanh làm xe tràn khỏi khay | `Layout` co khoảng cách |
+| Chạm nhanh làm khay có nhiều xe hơn số chỗ | Xe mới xếp hàng trên đường, có chỗ mới vào (`HoldingBarView.Layout`) |
 | Nút bị tắt giữa lúc đang lún, lần sau hiện ra bị nhỏ | `PressScale.OnDisable` |
 | Xoay màn hình làm bãi bị cắt | `FitCamera` mỗi khung hình |
 | Mọi nút chọn màn gửi cùng một chỉ số | `int index = i` riêng từng vòng lặp |

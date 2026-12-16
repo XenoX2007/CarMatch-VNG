@@ -54,7 +54,10 @@ namespace CarMatch.Game
         /// <summary>Đã bay tới thanh chờ.</summary>
         public bool IsParked { get; private set; }
 
-        /// <summary>Chỗ của xe trên thanh chờ. Đổi được bất cứ lúc nào, kể cả khi xe đang bay.</summary>
+        /// <summary>Đã có chỗ trong khay. Chưa có thì xe ra tới đường phải đứng đợi.</summary>
+        public bool HasSlot { get; set; }
+
+        /// <summary>Chỗ của xe trên thanh chờ (hoặc chỗ đợi trên đường). Đổi được bất cứ lúc nào, kể cả khi xe đang bay.</summary>
         public Vector3 SlotPosition { get; set; }
 
         public void Init(Car car, Vector3 position, ShapeSprites shapes)
@@ -111,9 +114,11 @@ namespace CarMatch.Game
         {
             // Đã vào thanh: luôn trượt về chỗ của mình, thanh dồn hay chèn thế nào cũng tự chạy theo.
             // 1 - e^(-k*dt): tốc độ trượt như nhau dù máy chạy 30 hay 144 khung hình/giây.
-            if (IsParked && !IsAnimating)
-                transform.position = Vector3.Lerp(transform.position, SlotPosition, 1f - Mathf.Exp(-SlideSharpness * Time.deltaTime));
+            if (IsParked && !IsAnimating) SlideToSlot();
         }
+
+        private void SlideToSlot() =>
+            transform.position = Vector3.Lerp(transform.position, SlotPosition, 1f - Mathf.Exp(-SlideSharpness * Time.deltaTime));
 
         // Ký hiệu luôn đứng thẳng cho dễ đọc, dù xe đang quay hướng nào.
         private void LateUpdate() => _symbol.rotation = Quaternion.identity;
@@ -166,6 +171,12 @@ namespace CarMatch.Game
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, heading, TurnSpeed * Time.deltaTime);
             });
             while (drive.MoveNext()) yield return null;
+
+            while (!HasSlot)
+            {
+                SlideToSlot(); // xếp hàng trên đường
+                yield return null;
+            }
 
             var flyFrom = transform.position;
             var flyRotation = transform.rotation;

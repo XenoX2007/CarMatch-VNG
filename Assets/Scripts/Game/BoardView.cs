@@ -89,6 +89,7 @@ namespace CarMatch.Game
             _bar = new GameObject("HoldingBar").AddComponent<HoldingBarView>();
             _bar.transform.SetParent(transform, false);
             _bar.TrioPopped += OnTrioPopped;
+            _bar.RoadY = roadY;
             _bar.transform.localPosition = new Vector3(0f, centerY);
             _shapes.AddBox(_bar.transform, "Tray", Vector2.zero, barWidth + 0.2f, HoldingBarView.SlotHeight + 0.2f, LotColor, 0);
             for (int i = 0; i < capacity; i++)

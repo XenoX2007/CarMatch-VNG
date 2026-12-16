@@ -8,6 +8,8 @@ namespace CarMatch.Game
     /// <summary>
     /// Thanh chờ trên màn hình. Logic (HoldingBar) xoá bộ ba ngay khi chạm, còn hình phải đợi xe bay tới
     /// rồi mới nổ; vì vậy danh sách ở đây có thể tạm chứa thêm các xe "đã ghép, chờ nổ" (_matched).
+    /// Khay không bao giờ có nhiều xe hơn số chỗ: chạm quá nhanh thì xe mới xếp hàng trên đường (_queue),
+    /// bộ ba nổ xong mới được vào.
     /// </summary>
     public sealed class HoldingBarView : MonoBehaviour
     {
@@ -21,6 +23,7 @@ namespace CarMatch.Game
 
         private readonly List<CarView> _cars = new List<CarView>();
         private readonly HashSet<CarView> _matched = new HashSet<CarView>();
+        private readonly Queue<CarView> _queue = new Queue<CarView>();
         private readonly List<SpriteRenderer> _slots = new List<SpriteRenderer>();
         private bool _inDanger;
 
@@ -29,6 +32,9 @@ namespace CarMatch.Game
 
         /// <summary>Còn xe đang bay tới, hoặc còn bộ ba chưa nổ xong.</summary>
         public bool IsBusy => _matched.Count > 0 || !AllParked(_cars);
+
+        /// <summary>Độ cao của đường, nơi xe xếp hàng khi khay còn kín.</summary>
+        public float RoadY { get; set; }
 
         public void AddSlot(SpriteRenderer slot)
         {
@@ -43,6 +49,7 @@ namespace CarMatch.Game
         public void Receive(CarView car, int insertIndex, IReadOnlyList<CarView> matched, int countAfter)
         {
             _cars.Insert(ToVisualIndex(insertIndex), car);
+            _queue.Enqueue(car);
             if (matched.Count > 0)
             {
                 foreach (var m in matched) _matched.Add(m);
@@ -99,14 +106,22 @@ namespace CarMatch.Game
             return true;
         }
 
+        /// <summary>Cho xe đầu hàng vào khay khi còn chỗ, rồi chia lại chỗ cho mọi xe.</summary>
         private void Layout()
         {
-            // Chạm nhanh thì xe mới tới khi bộ ba cũ chưa kịp biến mất: tạm xếp sát lại để không tràn khỏi khay.
-            float fullWidth = (_slots.Count - 1) * SlotWidth;
-            float spacing = _cars.Count > _slots.Count ? fullWidth / (_cars.Count - 1) : SlotWidth;
-            float left = transform.position.x - fullWidth / 2f;
-            for (int i = 0; i < _cars.Count; i++)
-                _cars[i].SlotPosition = new Vector3(left + i * spacing, transform.position.y);
+            // Ai chạm trước vào trước, đúng thứ tự của logic. Nhờ vậy không thể kẹt: khay kín mà ván chưa thua
+            // thì trong khay chắc chắn có một bộ ba sắp nổ.
+            while (_queue.Count > 0 && _cars.Count - _queue.Count < _slots.Count) _queue.Dequeue().HasSlot = true;
+
+            float left = transform.position.x - (_slots.Count - 1) * SlotWidth / 2f;
+            int slot = 0;
+            foreach (var car in _cars)
+                if (car.HasSlot) car.SlotPosition = new Vector3(left + slot++ * SlotWidth, transform.position.y);
+
+            // Hàng chờ dài hơn mặt đường thì đứng sát lại.
+            float gap = SlotWidth * Mathf.Min(1f, (_slots.Count - 1f) / Mathf.Max(1, _queue.Count - 1));
+            int place = 0;
+            foreach (var car in _queue) car.SlotPosition = new Vector3(left + place++ * gap, RoadY);
         }
     }
 }
