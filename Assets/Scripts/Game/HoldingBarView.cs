@@ -99,9 +99,12 @@ namespace CarMatch.Game
 
         private void Layout()
         {
-            float left = transform.position.x - (_slots.Count - 1) * SlotWidth / 2f;
+            // Chạm nhanh thì xe mới tới khi bộ ba cũ chưa kịp biến mất: tạm xếp sát lại để không tràn khỏi khay.
+            float fullWidth = (_slots.Count - 1) * SlotWidth;
+            float spacing = _cars.Count > _slots.Count ? fullWidth / (_cars.Count - 1) : SlotWidth;
+            float left = transform.position.x - fullWidth / 2f;
             for (int i = 0; i < _cars.Count; i++)
-                _cars[i].SlotPosition = new Vector3(left + i * SlotWidth, transform.position.y);
+                _cars[i].SlotPosition = new Vector3(left + i * spacing, transform.position.y);
         }
     }
 }

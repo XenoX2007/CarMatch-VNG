@@ -5,7 +5,7 @@ namespace CarMatch.Game
 {
     /// <summary>
     /// Mọi âm thanh của game, sinh bằng công thức nên không cần file. Mỗi tiếng là vài nốt sin tắt dần;
-    /// các nốt đều thuộc thang ngũ cung Đô trưởng nên nhiều tiếng chồng lên nhau vẫn thuận tai.
+    /// các tiếng có giai điệu lấy nốt của hợp âm Đô trưởng (Đô, Mi, Sol) nên chồng lên nhau vẫn thuận tai.
     /// </summary>
     public sealed class GameSounds : MonoBehaviour
     {
@@ -14,7 +14,7 @@ namespace CarMatch.Game
         private const float ComboSeconds = 2.5f; // ghép tiếp trong khoảng này thì tiếng cao dần
         private const string MuteKey = "muted";
 
-        private const float G4 = 392f, C5 = 523.25f, D5 = 587.33f, E5 = 659.25f, G5 = 783.99f, C6 = 1046.5f;
+        private const float G4 = 392f, C5 = 523.25f, E5 = 659.25f, G5 = 783.99f;
 
         private readonly AudioSource[] _sources = new AudioSource[SourceCount];
         private int _next;
@@ -41,7 +41,8 @@ namespace CarMatch.Game
             _secondCar = Make("Second car", new Note(E5, 0.1f, 0.3f));
             _match = Make("Match", new Note(C5, 0.14f, 0.35f), new Note(E5, 0.14f, 0.35f, 0.06f), new Note(G5, 0.3f, 0.4f, 0.12f));
             _warning = Make("Warning", new Note(G4, 0.12f, 0.4f), new Note(330f, 0.2f, 0.4f, 0.12f));
-            _win = Make("Win", new Note(C5, 0.2f, 0.35f), new Note(E5, 0.2f, 0.35f, 0.1f), new Note(G5, 0.2f, 0.35f, 0.2f), new Note(C6, 0.6f, 0.4f, 0.3f));
+            // Không lên quá G5: nốt cao hơn nghe chói.
+            _win = Make("Win", new Note(G4, 0.22f, 0.26f), new Note(C5, 0.22f, 0.26f, 0.11f), new Note(E5, 0.22f, 0.24f, 0.22f), new Note(G5, 0.7f, 0.22f, 0.33f), new Note(C5, 0.7f, 0.16f, 0.33f));
             _lose = Make("Lose", new Note(G4, 0.25f, 0.4f), new Note(330f, 0.25f, 0.4f, 0.16f), new Note(261.63f, 0.6f, 0.45f, 0.32f));
         }
 
@@ -65,7 +66,7 @@ namespace CarMatch.Game
         {
             _combo = Time.time - _lastMatchTime < ComboSeconds ? Mathf.Min(_combo + 1, 4) : 0;
             _lastMatchTime = Time.time;
-            Play(_match, 1f + _combo * 0.125f);
+            Play(_match, Mathf.Pow(2f, _combo / 12f)); // mỗi lần lên nửa cung, cao nhất vẫn dưới 1000 Hz để không chói
         }
 
         public void ToggleMute()
